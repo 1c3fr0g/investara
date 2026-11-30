@@ -14,6 +14,7 @@ import {
   TickMarkType,
   createChart,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
   type Time,
   type UTCTimestamp,
@@ -46,6 +47,15 @@ export type ChartDrawing =
   | { id: string; tool: "hline"; p1: number; color: string }
   | { id: string; tool: "trendline" | "ray" | "fib" | "measure"; t1: number; p1: number; t2: number; p2: number; color: string };
 
+export type ChartTradePlanOverlay = {
+  entryLow: number;
+  entryHigh: number;
+  tp1Price: number;
+  tp2Price: number;
+  slPrice: number;
+  label?: string;
+};
+
 interface ProTradingChartProps {
   symbol: string;
   type: TvAssetType;
@@ -54,6 +64,7 @@ interface ProTradingChartProps {
   defaultInterval?: BinanceInterval;
   isMarketOpen?: boolean;
   onLivePrice?: (price: number) => void;
+  tradePlan?: ChartTradePlanOverlay | null;
 }
 
 type IndicatorFlags = {
@@ -292,6 +303,7 @@ export function ProTradingChart({
   defaultInterval = "15m",
   isMarketOpen = true,
   onLivePrice,
+  tradePlan = null,
 }: ProTradingChartProps) {
   const cleanSymbol = cleanAssetSymbol(symbol);
   const { pair: defaultBinancePair } = normalizeBinancePair(symbol);
@@ -301,6 +313,8 @@ export function ProTradingChart({
   const chartRef = useRef<IChartApi | null>(null);
   const mainSeriesRef = useRef<ISeriesApi<"Candlestick" | "Bar" | "Area" | "Line"> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
+  const tradePlanLinesRef = useRef<IPriceLine[]>([]);
+  const [showTradePlan, setShowTradePlan] = useState(true);
   const overlayRefs = useRef<{
     ema9: ISeriesApi<"Line"> | null;
     ma20: ISeriesApi<"Line"> | null;
@@ -975,8 +989,63 @@ export function ProTradingChart({
       chartRef.current = null;
       mainSeriesRef.current = null;
       volumeSeriesRef.current = null;
+      tradePlanLinesRef.current = [];
     };
   }, [theme, chartStyle, hasRsiPane, hasMacdPane, scaleMode, height, renderAllSeries, getIndicatorSnapshotAt]);
+
+  // Auto Trade-Plan Overlay (Entry / TP1 / TP2 / SL horizontal price lines)
+  useEffect(() => {
+    const series = mainSeriesRef.current;
+    if (!series) return;
+
+    for (const line of tradePlanLinesRef.current) {
+      try {
+        series.removePriceLine(line);
+      } catch {
+        // ignore if already removed with chart teardown
+      }
+    }
+    tradePlanLinesRef.current = [];
+
+    if (!showTradePlan || !tradePlan) return;
+
+    const specs = [
+      { price: tradePlan.tp2Price, title: "TP2", color: "#10b981", style: LineStyle.Dashed, width: 2 as const },
+      { price: tradePlan.tp1Price, title: "TP1", color: "#14b8a6", style: LineStyle.Dotted, width: 1 as const },
+      { price: tradePlan.entryHigh, title: "Entry", color: "#3b82f6", style: LineStyle.Solid, width: 2 as const },
+      ...(tradePlan.entryLow < tradePlan.entryHigh
+        ? [{ price: tradePlan.entryLow, title: "Entry Low", color: "#60a5fa", style: LineStyle.Dotted, width: 1 as const }]
+        : []),
+      { price: tradePlan.slPrice, title: "Stop Loss", color: "#ef4444", style: LineStyle.Dashed, width: 2 as const },
+    ];
+
+    const created: IPriceLine[] = [];
+    for (const spec of specs) {
+      if (!Number.isFinite(spec.price) || spec.price <= 0) continue;
+      created.push(
+        series.createPriceLine({
+          price: spec.price,
+          color: spec.color,
+          lineWidth: spec.width,
+          lineStyle: spec.style,
+          axisLabelVisible: true,
+          title: spec.title,
+        })
+      );
+    }
+    tradePlanLinesRef.current = created;
+
+    return () => {
+      for (const line of created) {
+        try {
+          series.removePriceLine(line);
+        } catch {
+          // ignore
+        }
+      }
+      tradePlanLinesRef.current = [];
+    };
+  }, [showTradePlan, tradePlan, theme, chartStyle, hasRsiPane, hasMacdPane, scaleMode, height]);
 
   // Toggle Magnet crosshair dynamically without rebuilding the chart!
   useEffect(() => {
@@ -1765,6 +1834,23 @@ export function ProTradingChart({
               </div>
             )}
           </div>
+
+          {/* Toggle Auto Trade-Plan Overlay (Entry / TP1 / TP2 / SL) */}
+          {tradePlan && (
+            <button
+              type="button"
+              aria-pressed={showTradePlan}
+              onClick={() => setShowTradePlan((v) => !v)}
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                showTradePlan
+                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "border-zinc-200/80 bg-white text-zinc-500 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-400"
+              }`}
+              title="Tampilkan / sembunyikan garis otomatis Entry, TP1, TP2, dan Stop Loss di chart"
+            >
+              🎯 Plan Entry/TP/SL
+            </button>
+          )}
 
           {/* Toggle Floating Hover Tooltip Card */}
           <button

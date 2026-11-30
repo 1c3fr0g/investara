@@ -22,6 +22,7 @@ interface QuickAction {
 }
 
 const QUICK_ACTIONS: QuickAction[] = [
+  { id: "kompas", label: "Kompas Saham — Peluang & Rencana Entry", icon: "🧭", href: "/kompas", shortcut: "K" },
   { id: "screener", label: "Screener Saham IDX", icon: "📊", href: "/", shortcut: "S" },
   { id: "investasi", label: "Seleksi Saham Investasi", icon: "🔎", href: "/seleksi-investasi" },
   { id: "swing", label: "Radar Swing 1–3%", icon: "⚡", href: "/?grup=swing", shortcut: "W" },

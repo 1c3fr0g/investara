@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { track } from "@vercel/analytics";
 import type { Detail } from "@/lib/types";
 import { compact, num, pct, rp } from "@/lib/format";
+import { evaluateConfluence } from "@/lib/actionHub";
 import { Card, Stat, StatusBadge } from "./ui";
 import { StarButton } from "./Watchlist";
 import { StockLogo } from "./StockLogo";
@@ -162,6 +163,69 @@ export function StockDetail({ kode }: { kode: string }) {
     ? Math.min(100, Math.max(0, ((d.harga - d.w52_rendah) / (d.w52_tinggi - d.w52_rendah)) * 100))
     : null;
 
+  const negNewsCount = (d.berita ?? []).filter(
+    (b) => b.sentiment === "BEARISH" || b.sentiment === "REGULASI_NEGATIF"
+  ).length;
+  const posNewsCount = (d.berita ?? []).filter((b) => b.sentiment === "BULLISH").length;
+  const newsDir =
+    negNewsCount >= 2 && negNewsCount > posNewsCount
+      ? "AVOID"
+      : posNewsCount >= 1 && posNewsCount >= negNewsCount
+      ? "TAKE"
+      : null;
+
+  const bandarStatus =
+    d.bandarmologi?.status === "BIG_ACCUMULATION"
+      ? "Akumulasi Masif"
+      : d.bandarmologi?.status === "ACCUMULATION"
+      ? "Akumulasi"
+      : d.bandarmologi?.status === "BIG_DISTRIBUTION"
+      ? "Distribusi Masif"
+      : d.bandarmologi?.status === "DISTRIBUTION"
+      ? "Distribusi"
+      : d.bandarmologi?.status === "NEUTRAL"
+      ? "Netral"
+      : null;
+
+  const confluence = evaluateConfluence({
+    roe: d.roe_pct,
+    per: d.per,
+    pbv: d.pbv,
+    investScore: a.score,
+    perubahanPct: d.perubahan_pct,
+    foreignFlow: d.bandarmologi?.netForeignValue ?? null,
+    foreignStatus: bandarStatus,
+    newsDirection: newsDir,
+  });
+
+  const tradePlanOverlay = d.best_buy
+    ? {
+        entryLow: d.best_buy.entryLow,
+        entryHigh: d.best_buy.entryHigh,
+        tp1Price: d.best_buy.tp1Price,
+        tp2Price: d.best_buy.tp2Price,
+        slPrice: d.best_buy.slPrice,
+      }
+    : null;
+
+  const simulasiParams = new URLSearchParams({
+    beli: d.kode,
+    nama: d.nama,
+    ...(d.best_buy
+      ? {
+          entry: String(d.best_buy.entryHigh),
+          tp1: String(Number(d.best_buy.tp1Pct.toFixed(1))),
+          tp2: String(Number(d.best_buy.tp2Pct.toFixed(1))),
+          sl: String(Number(d.best_buy.slPct.toFixed(1))),
+        }
+      : d.harga
+      ? { entry: String(d.harga) }
+      : {}),
+    score: String(Math.round(a.score)),
+    note: `Rencana dari Detail ${d.kode} — ${confluence.verdict}`,
+  });
+  const simulasiHref = `/simulasi?${simulasiParams.toString()}`;
+
   return (
     <main className="screen-shell space-y-8 screen-section">
       {back}
@@ -189,6 +253,12 @@ export function StockDetail({ kode }: { kode: string }) {
                 <a href="#aktivitas-saham" className="control-button ios-glass-pill rounded-full py-1 text-xs font-medium">
                   Bandarmology &amp; Insider
                 </a>
+                <Link
+                  href={simulasiHref}
+                  className="control-button rounded-full border border-emerald-300/80 bg-emerald-50/80 py-1 text-xs font-bold text-emerald-900 shadow-2xs transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+                >
+                  🧪 Uji Simulasi
+                </Link>
                 <button
                   onClick={() => setAlertOpen(!alertOpen)}
                   className="control-button rounded-full border border-amber-300 bg-amber-50 py-1 text-xs font-semibold text-amber-900 transition hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300"
@@ -389,9 +459,49 @@ export function StockDetail({ kode }: { kode: string }) {
         </div>
       </div>
 
+      {/* ── 4-Pillar Confluence Verdict Strip ── */}
+      <div
+        className={`ios-glass-canvas flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
+          confluence.tone === "good"
+            ? "border-emerald-500/30 bg-emerald-500/[0.05]"
+            : confluence.tone === "bad"
+            ? "border-rose-500/30 bg-rose-500/[0.05]"
+            : "border-amber-500/30 bg-amber-500/[0.05]"
+        }`}
+      >
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            Kesimpulan Konfluensi 4 Pilar
+          </p>
+          <p className="mt-0.5 text-sm font-extrabold text-zinc-900 dark:text-zinc-100">
+            {confluence.verdict}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {confluence.pillars.map((p) => (
+            <span
+              key={p.key}
+              title={p.note}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                p.status === "good"
+                  ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : p.status === "bad"
+                  ? "border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                  : p.status === "warn"
+                  ? "border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                  : "border-zinc-300/60 bg-zinc-200/50 text-zinc-600 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300"
+              }`}
+            >
+              <span>{p.status === "good" ? "✓" : p.status === "bad" ? "✕" : p.status === "warn" ? "!" : "•"}</span>
+              <span>{p.label}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* ── 1. Interactive Real-Time Chart (Positioned at Top) ── */}
       <div className="space-y-4">
-        <TradingViewChart symbol={d.kode} type="stock" height={640} />
+        <TradingViewChart symbol={d.kode} type="stock" height={640} tradePlan={tradePlanOverlay} />
 
         {/* 52-Week Range Bar */}
         {w52 !== null && (

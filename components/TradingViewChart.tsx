@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { cleanAssetSymbol, resolveTradingViewSymbol, type TvAssetType } from "@/lib/tvSymbol";
-import { ProTradingChart } from "./ProTradingChart";
+import { ProTradingChart, type ChartTradePlanOverlay } from "./ProTradingChart";
 import type { BinanceInterval } from "@/lib/binanceChart";
 
 export type ChartTimeframe = "1" | "5" | "15" | "60" | "D" | "W";
@@ -26,6 +26,7 @@ interface TradingViewChartProps {
   height?: number;
   defaultInterval?: ChartTimeframe;
   showTimeframeBar?: boolean;
+  tradePlan?: ChartTradePlanOverlay | null;
 }
 
 function mapDefaultInterval(tf: ChartTimeframe): BinanceInterval {
@@ -161,6 +162,7 @@ export function TradingViewChart({
   height = 640,
   defaultInterval = "15",
   showTimeframeBar = true,
+  tradePlan = null,
 }: TradingViewChartProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -694,6 +696,7 @@ export function TradingViewChart({
           defaultInterval={mapDefaultInterval(defaultInterval)}
           isMarketOpen={idxStatus.isOpen}
           onLivePrice={handleProLivePrice}
+          tradePlan={tradePlan}
         />
       )}
 

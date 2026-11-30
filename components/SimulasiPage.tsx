@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { track } from "@vercel/analytics";
 import Link from "next/link";
 import {
@@ -57,8 +58,19 @@ export function SimulasiPage() {
     try {
       const res = await fetch("/api/saham?grup=swing&super=0&size=50");
       if (!res.ok) throw new Error("Gagal mengambil data Radar Swing");
-      const json = await res.json();
-      const items: any[] = json.items || [];
+      const json = (await res.json()) as {
+        items?: Array<{
+          kode: string;
+          nama: string;
+          harga?: number | null;
+          swing_tier?: string | null;
+          swing_prob?: number | null;
+          msci?: boolean;
+          isMsci?: boolean;
+          foreign_status?: string | null;
+        }>;
+      };
+      const items = json.items || [];
       if (items.length === 0) {
         alert("Tidak ada saham radar swing yang tersedia saat ini.");
         return;
@@ -108,7 +120,11 @@ export function SimulasiPage() {
   };
 
   // Form states for adding simulated trade
+  const searchParams = useSearchParams();
+  const appliedPrefillRef = useRef<string | null>(null);
+  const [prefillBanner, setPrefillBanner] = useState<string | null>(null);
   const [inputKode, setInputKode] = useState("BBRI");
+  const [inputNama, setInputNama] = useState("");
   const [inputPrice, setInputPrice] = useState<number | "">("");
   const [entryError, setEntryError] = useState("");
   const entryPrice = Number(inputPrice);
@@ -119,11 +135,46 @@ export function SimulasiPage() {
   const [inputScore, setInputScore] = useState(90);
   const [inputNotes, setInputNotes] = useState("Sinyal Radar Swing 90% - Akumulasi Support");
 
+  useEffect(() => {
+    const rawBeli = searchParams?.get("beli")?.trim().toUpperCase();
+    if (!rawBeli || !/^[A-Z0-9]{4}$/.test(rawBeli)) return;
+    const sig = searchParams?.toString() ?? rawBeli;
+    if (appliedPrefillRef.current === sig) return;
+    appliedPrefillRef.current = sig;
+
+    const namaParam = searchParams?.get("nama")?.trim() ?? "";
+    const entryParam = Number(searchParams?.get("entry"));
+    const lotParam = Number(searchParams?.get("lot"));
+    const tp1Param = Number(searchParams?.get("tp1"));
+    const tp2Param = Number(searchParams?.get("tp2"));
+    const slParam = Number(searchParams?.get("sl"));
+    const scoreParam = Number(searchParams?.get("score"));
+    const noteParam = searchParams?.get("note")?.trim() ?? "";
+
+    const timer = window.setTimeout(() => {
+      setInputKode(rawBeli);
+      setInputNama(namaParam);
+      if (Number.isFinite(entryParam) && entryParam > 0) setInputPrice(entryParam);
+      if (Number.isFinite(lotParam) && lotParam >= 1) setInputLot(Math.floor(lotParam));
+      if (Number.isFinite(tp1Param) && tp1Param > 0) setInputTp1Pct(tp1Param);
+      if (Number.isFinite(tp2Param) && tp2Param > 0) setInputTp2Pct(tp2Param);
+      if (Number.isFinite(slParam) && slParam < 0) setInputSlPct(slParam);
+      if (Number.isFinite(scoreParam) && scoreParam >= 0 && scoreParam <= 100) setInputScore(Math.round(scoreParam));
+      if (noteParam) setInputNotes(noteParam);
+      setPrefillBanner(`Rencana posisi ${rawBeli} diisi otomatis — periksa angka lalu klik Buka Posisi.`);
+      setEntryError("");
+      setShowAddModal(true);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [searchParams]);
+
   // Form states for settings modal
   const [customBalance, setCustomBalance] = useState(summary.startingBalance);
 
   const changeTicker = (kode: string) => {
     setInputKode(kode);
+    setInputNama("");
     setInputPrice("");
   };
 
@@ -134,7 +185,7 @@ export function SimulasiPage() {
 
     const trade = openTrade({
       kode,
-      nama: POPULAR_TICKERS.find((item) => item.kode === kode)?.nama ?? `${kode} Tbk`,
+      nama: inputNama.trim() || POPULAR_TICKERS.find((item) => item.kode === kode)?.nama || `${kode} Tbk`,
       entryPrice,
       lot: inputLot,
       targetTp1Pct: inputTp1Pct,
@@ -154,9 +205,19 @@ export function SimulasiPage() {
     setShowAddModal(false);
   };
 
+  const [renderNowMs, setRenderNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    const t = window.setTimeout(() => setRenderNowMs(Date.now()), 0);
+    const id = window.setInterval(() => setRenderNowMs(Date.now()), 60_000);
+    return () => {
+      window.clearTimeout(t);
+      window.clearInterval(id);
+    };
+  }, []);
+
   const calculateDuration = (startIso: string, endIso?: string) => {
     const s = new Date(startIso).getTime();
-    const e = endIso ? new Date(endIso).getTime() : Date.now();
+    const e = endIso ? new Date(endIso).getTime() : (renderNowMs ?? s);
     const diffHours = Math.max(0, Math.round((e - s) / 3600000));
     if (diffHours < 24) return `${diffHours} Jam`;
     const days = Math.round(diffHours / 24);
@@ -931,6 +992,11 @@ export function SimulasiPage() {
             </div>
 
             <form onSubmit={handleCreateTrade} className="mt-4 space-y-4">
+              {prefillBanner && (
+                <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                  🧭 {prefillBanner}
+                </p>
+              )}
               {entryError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{entryError}</p>}
               {/* Popular Ticker Quick Selector */}
               <div>

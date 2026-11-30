@@ -239,3 +239,193 @@ test("resolveTradingViewSymbol maps all stocks, IHSG index, and all 42 crypto co
     assert.match(resolved, /^(BINANCE|BYBIT|COINBASE):[A-Z0-9]+$/);
   }
 });
+
+test("actionHub computes lot sizing, regime strategy advice, and unified recommendations", () => {
+  const {
+    calculatePositionPlan,
+    calculateRiskBasedPositionPlan,
+    computeInvestmentPricePlan,
+    evaluateConfluence,
+    buildStrategyAdvice,
+    buildActionHubSnapshot,
+  } = loadLibrary("actionHub");
+
+  // 0a. Risk-based lot sizing caps max loss when Stop Loss hits
+  // Entry 2720, SL 2660 -> risk per lot = 60 * 100 = Rp 6.000 -> Rp 250.000 / 6.000 = 41 lots
+  const riskPlan = calculateRiskBasedPositionPlan(250_000, 2720, 2760, 2810, 2660);
+  assert.equal(riskPlan.lots, 41);
+  assert.ok(riskPlan.estLossSl <= 250_000);
+  assert.equal(calculateRiskBasedPositionPlan(250_000, 2720, 2760, 2810, 2720).lots, 0);
+
+  // 0b. 4-pillar confluence flags AVOID news as bad and 4/4 aligned as good
+  const goodConf = evaluateConfluence({
+    roe: 18,
+    per: 11,
+    pbv: 1.8,
+    perubahanPct: 1.0,
+    swingProb: 84,
+    foreignStatus: "Akumulasi Masif",
+    newsDirection: "TAKE",
+  });
+  assert.equal(goodConf.alignedCount, 4);
+  assert.equal(goodConf.tone, "good");
+
+  const avoidConf = evaluateConfluence({
+    roe: 18,
+    per: 11,
+    perubahanPct: 1.0,
+    foreignStatus: "Akumulasi",
+    newsDirection: "AVOID",
+  });
+  assert.equal(avoidConf.tone, "bad");
+  assert.match(avoidConf.verdict, /Berita Risiko/i);
+
+  // 0. Investment Entry / Target / SL plan respects IDX tick rules and sector convergence
+  const investPlan = computeInvestmentPricePlan({
+    harga: 5000,
+    score: 80,
+    mode: "valuasi",
+    per: 8,
+    sectorMedianPer: 12,
+    yieldPct: 4.5,
+  });
+  assert.ok(investPlan);
+  assert.ok(investPlan.entryLow < investPlan.entryHigh);
+  assert.ok(investPlan.tp1Price > investPlan.entryHigh);
+  assert.ok(investPlan.tp2Price > investPlan.tp1Price);
+  assert.ok(investPlan.slPrice < investPlan.entryLow);
+  assert.equal(investPlan.tp1Price % 25, 0);
+  assert.equal(investPlan.tp2Price % 25, 0);
+  assert.match(investPlan.basis, /PER sektor/i);
+
+  // 1. IDX Lot sizing (1 lot = 100 shares)
+  const plan = calculatePositionPlan(5_000_000, 2720, 2760, 2810, 2660);
+  assert.equal(plan.lots, 18); // 18 * 100 * 2720 = 4,896,000
+  assert.equal(plan.shares, 1800);
+  assert.equal(plan.usedCapital, 4_896_000);
+  assert.equal(plan.estProfitTp2, (2810 - 2720) * 1800);
+  assert.equal(plan.estLossSl, (2720 - 2660) * 1800);
+
+  // Zero/invalid budget edge case
+  assert.equal(calculatePositionPlan(0, 2720, 2760, 2810, 2660).lots, 0);
+
+  // 2. Macro strategy advice adapts to RISK_ON vs RISK_OFF
+  const riskOnAdvice = buildStrategyAdvice({
+    regime: "RISK_ON",
+    label: "Risk-On",
+    score: 40,
+    summary: "",
+    tailwinds: [],
+    headwinds: [],
+    availableCount: 4,
+  });
+  assert.equal(riskOnAdvice.preferredMode, "swing");
+  assert.equal(riskOnAdvice.maxRiskPerTradePct, 2);
+
+  const riskOffAdvice = buildStrategyAdvice({
+    regime: "RISK_OFF",
+    label: "Risk-Off",
+    score: -45,
+    summary: "",
+    tailwinds: [],
+    headwinds: [],
+    availableCount: 4,
+  });
+  assert.equal(riskOffAdvice.preferredMode, "dividen");
+  assert.equal(riskOffAdvice.maxRiskPerTradePct, 1);
+
+  // 3. Snapshot separates news catalysts & risks and ranks swing + sectors
+  const baseItem = (kode, overrides = {}) => ({
+    kode,
+    nama: `PT ${kode} Tbk`,
+    papan: "Utama",
+    sektor: "Keuangan",
+    harga: 2500,
+    perubahan_pct: 1.8,
+    mcap: 100e12,
+    per: 10,
+    pbv: 1.5,
+    yield_pct: 5.2,
+    volume: 15_000_000,
+    nilai: 35e9,
+    roe: 18,
+    margin: 22,
+    der: 80,
+    payout: 55,
+    laba_growth: 14,
+    pendapatan_growth: 12,
+    ex_akan: null,
+    ex_lalu: null,
+    bayar_akan: null,
+    bayar_lalu: null,
+    cmf: 0.18,
+    foreign_flow: 12e9,
+    foreign_status: "Akumulasi",
+    swing_prob: 82,
+    swing_tier: "SUPER",
+    ...overrides,
+  });
+
+  const sampleItems = [
+    baseItem("BBCA", { harga: 9800, perubahan_pct: 1.0, foreign_status: "Akumulasi Masif", foreign_flow: 30e9 }),
+    baseItem("BMRI", { harga: 6400, perubahan_pct: 1.6, foreign_flow: 8e9 }),
+    baseItem("BBRI", { harga: 4500, perubahan_pct: 1.1, yield_pct: 7.5 }),
+    baseItem("BBNI", { harga: 5100, perubahan_pct: 0.9, per: 8.5, pbv: 1.1 }),
+    baseItem("BRIS", { harga: 2800, perubahan_pct: 2.5, roe: 16, laba_growth: 20 }),
+    baseItem("BTPS", { harga: 1200, perubahan_pct: -0.5, per: 7.0, pbv: 0.9 }),
+  ];
+
+  const snap = buildActionHubSnapshot({
+    items: sampleItems,
+    ihsg: { harga: 7250, perubahan: 45, perubahan_pct: 0.62, waktu: 1700000000000 },
+    macro: {
+      regime: "RISK_ON",
+      label: "Kondusif / Risk-On untuk IHSG",
+      score: 32,
+      summary: "Kondusif",
+      tailwinds: ["S&P 500 (+1.0%)"],
+      headwinds: [],
+      availableCount: 4,
+    },
+    newsPicks: [
+      {
+        kode: "BBCA",
+        nama: "PT BBCA Tbk",
+        direction: "TAKE",
+        reason: "Laba bersih tumbuh kuat",
+        harga: 9800,
+        perubahan_pct: 2.1,
+        article: { judul: "Laba BBCA Naik 14%", penerbit: "Kontan", url: "https://example.com/1", publishedAt: 1700000000000 },
+      },
+      {
+        kode: "BTPS",
+        nama: "PT BTPS Tbk",
+        direction: "AVOID",
+        reason: "Tekanan laba turun",
+        harga: 1200,
+        perubahan_pct: -0.5,
+        article: { judul: "Laba BTPS Tertekan", penerbit: "Bisnis", url: "https://example.com/2", publishedAt: 1700000000000 },
+      },
+    ],
+    updatedAt: 1700000000000,
+  });
+
+  assert.equal(snap.universeCount, 6);
+  assert.ok(snap.swing.length > 0);
+  assert.equal(snap.swing[0].kode, "BBCA");
+  assert.ok(snap.swing[0].plan.tp2Price > snap.swing[0].plan.entryHigh);
+  assert.ok(snap.swing[0].plan.slPrice < snap.swing[0].plan.entryHigh);
+  assert.ok(snap.fundamental.length > 0);
+  assert.ok(snap.fundamental[0].plan);
+  assert.ok(snap.fundamental[0].plan.tp2Price > snap.fundamental[0].plan.entryHigh);
+  assert.ok(snap.fundamental[0].plan.slPrice < snap.fundamental[0].plan.entryLow);
+  assert.ok(snap.dividen.length > 0);
+  assert.ok(snap.dividen[0].plan);
+  assert.ok(snap.valuasi.length > 0);
+  assert.ok(snap.valuasi[0].plan);
+  assert.equal(snap.catalysts.length, 1);
+  assert.equal(snap.catalysts[0].kode, "BBCA");
+  assert.equal(snap.risks.length, 1);
+  assert.equal(snap.risks[0].kode, "BTPS");
+  assert.equal(snap.topSectors[0].nama, "Keuangan");
+});

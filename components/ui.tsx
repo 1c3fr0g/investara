@@ -52,6 +52,12 @@ function SiteHeaderContent() {
       ]
     : [
         {
+          href: "/kompas",
+          label: "🧭 Kompas",
+          badge: "Peluang",
+          active: pathname === "/kompas" || pathname === "/ringkasan",
+        },
+        {
           href: "/?grup=swing",
           label: "⚡ Radar Swing",
           badge: "1-3%",
