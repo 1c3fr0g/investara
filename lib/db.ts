@@ -763,3 +763,18 @@ export async function getPushKeys(generate: () => { publicKey: string; privateKe
   if (!saved) throw new Error("Web Push keys could not be stored.");
   return saved;
 }
+
+export async function pingDatabase(): Promise<{ ok: boolean; mode: "turso" | "sqlite"; error?: string }> {
+  try {
+    const state = await databaseState();
+    const store = await db();
+    await store.prepare("SELECT 1 AS ok").get();
+    return { ok: true, mode: state.mode };
+  } catch (error) {
+    return {
+      ok: false,
+      mode: process.env.TURSO_DATABASE_URL || process.env.VERCEL === "1" ? "turso" : "sqlite",
+      error: error instanceof Error ? error.message : "Database ping failed",
+    };
+  }
+}

@@ -1032,16 +1032,21 @@ function timestamp(value: unknown) {
 }
 
 async function fetchSpot(symbol?: string): Promise<SpotQuote[]> {
-  const url = new URL("https://data-api.binance.vision/api/v3/ticker/24hr");
-  if (symbol) url.searchParams.set("symbol", symbol + "USDT");
-  try {
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(3_500) });
-    if (!response.ok) return [];
-    const body = await response.json();
-    return Array.isArray(body) ? body : [body];
-  } catch {
-    return [];
+  const hosts = ["https://data-api.binance.vision", "https://api.binance.com"];
+  for (const host of hosts) {
+    const url = new URL(`${host}/api/v3/ticker/24hr`);
+    if (symbol) url.searchParams.set("symbol", symbol + "USDT");
+    try {
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8_000) });
+      if (!response.ok) continue;
+      const body = await response.json();
+      const arr = Array.isArray(body) ? body : [body];
+      if (arr.length > 0) return arr;
+    } catch {
+      // Try next mirror if primary fails
+    }
   }
+  return [];
 }
 
 function marketItem(symbol: string, ticker?: SpotQuote, yahoo?: ProviderQuote): CryptoItem | null {
@@ -1122,7 +1127,11 @@ export async function getCryptoUniverse(force = false): Promise<{ items: CryptoI
     for (const ticker of spot) {
       if (typeof ticker?.symbol !== "string" || !/^[A-Z0-9]+USDT$/.test(ticker.symbol)) continue;
       const symbol = ticker.symbol.slice(0, -4);
-      if (cryptoMetadata.has(symbol) || (!/(UP|DOWN|BULL|BEAR)$/.test(symbol) && (parseTicker(ticker.quoteVolume) ?? 0) >= 100_000)) {
+      if (!symbol) continue;
+      const vol = parseTicker(ticker.quoteVolume) ?? 0;
+      const price = parseTicker(ticker.lastPrice) ?? 0;
+      // Include ALL active Binance Spot USDT coins (excluding leveraged UP/DOWN/BULL/BEAR tokens)
+      if (cryptoMetadata.has(symbol) || (!/(UP|DOWN|BULL|BEAR)$/.test(symbol) && price > 0 && vol > 0)) {
         tickers.set(symbol, ticker);
       }
     }
@@ -1200,6 +1209,27 @@ async function getHistory(symbol: string): Promise<CryptoHistoricalPoint[]> {
     const t = timestamp(quote.date);
     return close !== null && t !== null ? [{ t, p_usd: close, p_idr: close * USD_TO_IDR }] : [];
   }).sort((a, b) => a.t - b.t)).catch(() => [])
+    .then(async (yahooPoints) => {
+      if (yahooPoints.length > 0) return yahooPoints;
+      // Fallback to Binance Daily Klines for any of the 700+ Binance Spot coins not indexed on Yahoo Finance
+      try {
+        const res = await fetch(
+          `https://data-api.binance.vision/api/v3/klines?symbol=${encodeURIComponent(symbol + "USDT")}&interval=1d&limit=500`,
+          { cache: "no-store", signal: AbortSignal.timeout(4_500) }
+        );
+        if (!res.ok) return [];
+        const rows = await res.json();
+        if (!Array.isArray(rows)) return [];
+        return rows.flatMap((row) => {
+          if (!Array.isArray(row) || row.length < 5) return [];
+          const t = positive(Number(row[0]));
+          const close = positive(Number(row[4]));
+          return t !== null && close !== null ? [{ t, p_usd: close, p_idr: close * USD_TO_IDR }] : [];
+        }).sort((a, b) => a.t - b.t);
+      } catch {
+        return [];
+      }
+    })
     .then((points) => {
       const result = points.length ? points : cached?.points ?? [];
       historyCache.set(symbol, { at: Date.now(), points: result });

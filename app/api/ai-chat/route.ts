@@ -98,8 +98,8 @@ export async function POST(req: NextRequest) {
     };
 
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > 10 ||
-        messages.some((message) => typeof message?.content !== "string" || message.content.length > 24_000 ||
-          !["user", "assistant", "system"].includes(message.role))) {
+      messages.some((message) => typeof message?.content !== "string" || message.content.length > 24_000 ||
+        !["user", "assistant", "system"].includes(message.role))) {
       return NextResponse.json({ error: "Riwayat percakapan tidak valid atau terlalu panjang." }, { status: 400 });
     }
 
@@ -229,12 +229,14 @@ export async function POST(req: NextRequest) {
             }));
           }
         }
-      } catch {}
+      } catch { }
     }
 
+    const watchlistCodes = (userAppContext?.watchlist ?? []).slice(0, 15).map((k) => k.toUpperCase());
     const neededCodes = [...new Set([
       ...portfolioItems.map((holding) => holding.kode.toUpperCase()),
       ...(userAppContext?.paperTrading?.openTrades ?? []).map((trade) => trade.kode.toUpperCase()),
+      ...watchlistCodes,
     ])];
     const [liveQuoteMap, [primaryStockData, primaryCryptoData, compareStockData, compareCryptoData], newsGroups] = await Promise.all([
       neededCodes.length ? loadChatData(() => getStockQuotes(neededCodes), dataSignal) : null,
@@ -320,9 +322,26 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const enrichedWatchlist = watchlistCodes.map((kode) => {
+      const live = liveQuoteMap?.get(kode);
+      return {
+        kode,
+        nama: live?.nama ?? kode,
+        harga: live?.harga ?? null,
+        perubahanPct: live?.perubahan_pct ?? null,
+        yieldPct: live?.yield_pct ?? null,
+      };
+    });
+
     if (userAppContext?.watchlist && userAppContext.watchlist.length > 0) {
       appContextText += `\n--- WATCHLIST PANTAUAN PENGGUNA ---\n`;
-      appContextText += `Saham Dipantau: ${userAppContext.watchlist.join(", ")}\n`;
+      appContextText += `Saham Dipantau (${userAppContext.watchlist.length}): ${userAppContext.watchlist.join(", ")}\n`;
+      const quotedWl = enrichedWatchlist.filter((w) => w.harga !== null);
+      if (quotedWl.length > 0) {
+        quotedWl.forEach((w) => {
+          appContextText += `- ${w.kode} (${w.nama}): Rp ${w.harga!.toLocaleString("id-ID")} (${w.perubahanPct !== null ? `${w.perubahanPct >= 0 ? "+" : ""}${w.perubahanPct.toFixed(2)}%` : "-"}) | Yield: ${w.yieldPct !== null ? `${w.yieldPct.toFixed(2)}%` : "-"}\n`;
+        });
+      }
     }
 
     if (userAppContext?.alerts && userAppContext.alerts.length > 0) {
@@ -369,7 +388,7 @@ export async function POST(req: NextRequest) {
             assetDetected: targetCode ? { type: targetType, code: targetCode } : null,
           });
         }
-      } catch {}
+      } catch { }
     }
 
     // 4. Conversational Intelligence Engine (handles natural dialogue, follow-ups, and market analysis)
@@ -399,6 +418,7 @@ export async function POST(req: NextRequest) {
       totalPortfolioPlPct,
       totalPortfolioDividen,
       openTrades,
+      enrichedWatchlist,
       userAppContext,
       attachments: currentAttachments,
     });
@@ -461,6 +481,7 @@ function handleConversationalDialogue({
   totalPortfolioPlPct = 0,
   totalPortfolioDividen = 0,
   openTrades = [],
+  enrichedWatchlist = [],
   userAppContext,
   attachments = [],
 }: {
@@ -484,6 +505,13 @@ function handleConversationalDialogue({
   totalPortfolioPlPct?: number;
   totalPortfolioDividen?: number;
   openTrades?: any[];
+  enrichedWatchlist?: {
+    kode: string;
+    nama: string;
+    harga: number | null;
+    perubahanPct: number | null;
+    yieldPct: number | null;
+  }[];
   userAppContext?: UserAppContext;
   attachments?: ChatAttachment[];
 }): string {
@@ -591,11 +619,10 @@ ${tableRows}
 #### 🛡️ 3. Diagnosis Risiko & Diversifikasi:
 * **Top Performer**: **${topGainer.kode}** (${topGainer.plPct >= 0 ? "+" : ""}${topGainer.plPct.toFixed(2)}%)
 * **Underperformer**: **${topLoser.kode}** (${topLoser.plPct >= 0 ? "+" : ""}${topLoser.plPct.toFixed(2)}%)
-${
-  highestWeightPct > 35
-    ? `* ⚠️ **Peringatan Konsentrasi**: Saham **${highestWeightHolding.kode}** mendominasi **${highestWeightPct.toFixed(1)}%** dari total portofolio Anda. Sebaiknya hindari ketergantungan berlebih pada satu emiten agar fluktuasi harga tidak mendistorsi seluruh modal.`
-    : `* ✅ **Diversifikasi Sehat**: Tidak ada saham tunggal yang melebihi batas aman 35% dari total portofolio.`
-}
+${highestWeightPct > 35
+        ? `* ⚠️ **Peringatan Konsentrasi**: Saham **${highestWeightHolding.kode}** mendominasi **${highestWeightPct.toFixed(1)}%** dari total portofolio Anda. Sebaiknya hindari ketergantungan berlebih pada satu emiten agar fluktuasi harga tidak mendistorsi seluruh modal.`
+        : `* ✅ **Diversifikasi Sehat**: Tidak ada saham tunggal yang melebihi batas aman 35% dari total portofolio.`
+      }
 
 ---
 
@@ -667,16 +694,30 @@ ${tradeRows}
 
   if (isWatchlistQuery && !targetCode && userAppContext?.watchlist && userAppContext.watchlist.length > 0) {
     const list = userAppContext.watchlist;
-    return `### ⭐ Saham dalam Watchlist Pantauan Anda
+    const quoted = enrichedWatchlist.filter((w) => w.harga !== null);
+    const wlTable = quoted.length > 0
+      ? [
+        "| Saham | Nama | Harga Live | % Hari Ini | Div Yield |",
+        "| :--- | :--- | ---: | ---: | ---: |",
+        ...quoted.map((w) => {
+          const chg = w.perubahanPct !== null ? `${w.perubahanPct >= 0 ? "+" : ""}${w.perubahanPct.toFixed(2)}%` : "-";
+          const yStr = w.yieldPct !== null ? `${w.yieldPct.toFixed(2)}%` : "-";
+          return `| **${w.kode}** | ${w.nama} | Rp ${w.harga!.toLocaleString("id-ID")} | ${chg} | ${yStr} |`;
+        }),
+      ].join("\n")
+      : "";
+
+    const topYield = [...quoted].filter((w) => (w.yieldPct ?? 0) > 0).sort((a, b) => (b.yieldPct ?? 0) - (a.yieldPct ?? 0))[0];
+    const topGainer = [...quoted].filter((w) => w.perubahanPct !== null).sort((a, b) => (b.perubahanPct ?? -999) - (a.perubahanPct ?? -999))[0];
+
+    return `### ⭐ Bedah Saham Watchlist Pantauan Anda
 
 Anda saat ini memantau **${list.length} saham pilihan**: **${list.join(", ")}**.
 
----
-
-#### 💡 Rekomendasi Pengawasan:
-* **Analisis Cepat**: Anda bisa mengetik kode emiten mana pun dari daftar di atas (misal: *"Bagaimana valuasi ${list[0]}?"* atau *"Berapa best buy ${list[0]}?"*) untuk membedah titik masuk diskon.
-* **Radar Swing**: Cek apakah salah satu dari saham watchlist Anda saat ini muncul di tab **⚡ Radar Swing (1-3%)** dengan probabilitas rebound tinggi.
-* **Alert Harga**: Anda dapat memasang notifikasi alert harga pada saham watchlist agar sistem langsung memberi tahu saat harga diskon tercapai!`;
+${wlTable ? `${wlTable}\n\n---\n` : "---\n"}
+#### 💡 Sorotan & Rekomendasi Pengawasan:
+${topGainer && topGainer.perubahanPct !== null ? `* **Pergerakan Terkuat Hari Ini**: **${topGainer.kode}** (${topGainer.perubahanPct >= 0 ? "+" : ""}${topGainer.perubahanPct.toFixed(2)}%)\n` : ""}${topYield ? `* **Dividen Yield Tertinggi**: **${topYield.kode}** (${topYield.yieldPct!.toFixed(2)}%)\n` : ""}* **Analisis Mendalam**: Ketik kode emiten dari daftar di atas (misal: *"Analisis ${list[0]}"* atau *"Bandingkan ${list[0]} vs ${list[1] ?? "BBCA"}"*) untuk membedah valuasi, teknikal, dan bandarmologi.
+* **Alert Harga**: Pasang notifikasi target harga di menu **[Alerts](/alerts)** agar sistem langsung memberi tahu saat harga masuk area beli.`;
   }
 
   // P5. Price Alerts Check
@@ -693,11 +734,11 @@ Anda saat ini memantau **${list.length} saham pilihan**: **${list.join(", ")}**.
 Terdapat **${alerts.length} alert harga aktif** (${triggered.length} telah terpicu):
 
 ${alerts
-  .map(
-    (a) =>
-      `• **${a.kode}**: Target Rp ${a.target_harga.toLocaleString("id-ID")} (${a.kondisi === "DIATAS" ? "≥ Naik di atas" : "≤ Turun di bawah"}) — **${a.triggered ? "🟢 TERPICU (Triggered)" : "⏳ Menunggu"}**`
-  )
-  .join("\n")}
+        .map(
+          (a) =>
+            `• **${a.kode}**: Target Rp ${a.target_harga.toLocaleString("id-ID")} (${a.kondisi === "DIATAS" ? "≥ Naik di atas" : "≤ Turun di bawah"}) — **${a.triggered ? "🟢 TERPICU (Triggered)" : "⏳ Menunggu"}**`
+        )
+        .join("\n")}
 
 Kunjungi menu **[Alerts](/alerts)** untuk mengelola, mengedit, atau menambah target harga baru!`;
   }
@@ -1105,8 +1146,8 @@ Kunci keberhasilan jangka panjang di pasar modal bukanlah menebak arah harga 100
 * **Selisih dari harga terakhir** · ${comparisonMetric(upside, "%")}
 
 ${upside === null
-    ? "Data harga atau target konsensus belum lengkap, sehingga potensi kenaikan belum bisa dihitung."
-    : "Selisih ini memakai target konsensus. Untuk menilainya, perhatikan asumsi pertumbuhan laba dan tanggal pembaruan riset."}`;
+        ? "Data harga atau target konsensus belum lengkap, sehingga potensi kenaikan belum bisa dihitung."
+        : "Selisih ini memakai target konsensus. Untuk menilainya, perhatikan asumsi pertumbuhan laba dan tanggal pembaruan riset."}`;
   }
 
   // G1. Best Buy & Entry Guide Follow-up
@@ -1403,10 +1444,11 @@ async function callGeminiApi({
     contents,
     generationConfig: { maxOutputTokens: 3_072 },
   });
-  const model = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
-  const fallback = model === "gemini-flash-lite-latest" ? "gemini-3.8-flash" : "gemini-flash-lite-latest";
-  const deadline = Date.now() + 10_000;
-  for (const candidate of [model, fallback]) {
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen";
+  const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim() || (model === "gemini-3.8-flash" ? "gemini-4-hydrogen" : "gemini-3.8-flash");
+  const candidates = [...new Set([model, fallback])];
+  const deadline = Date.now() + 14_000;
+  for (const candidate of candidates) {
     const remaining = deadline - Date.now();
     if (signal.aborted || remaining < 1_000) break;
 
@@ -1416,7 +1458,7 @@ async function callGeminiApi({
         {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-          signal: AbortSignal.any([signal, AbortSignal.timeout(Math.min(8_000, remaining))]),
+          signal: AbortSignal.any([signal, AbortSignal.timeout(Math.min(10_000, remaining))]),
           body,
         },
       );
@@ -1430,7 +1472,8 @@ async function callGeminiApi({
         return null;
       }
       await response.body?.cancel();
-      if (![404, 408, 500, 502, 503, 504].includes(response.status)) break;
+      // Fallback to next model on quota limit (429), model not found (404), timeout (408), or server errors (5xx)
+      if (![404, 408, 429, 500, 502, 503, 504].includes(response.status)) break;
     } catch {
       // A transient network failure can use the remaining budget for the fallback model.
     }

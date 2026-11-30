@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { MacroResponse } from "@/lib/macro";
+import { evaluateMacroRegime } from "@/lib/macroRegime";
 import { num, pct, rp } from "@/lib/format";
 import { Card } from "./ui";
 
@@ -48,6 +49,7 @@ export function MacroDashboard() {
   });
 
   const activeInd = (data?.indicators ?? []).find((i) => i.symbol === selectedIndicator) ?? data?.indicators[0];
+  const macroRegime = useMemo(() => evaluateMacroRegime(data?.indicators ?? []), [data?.indicators]);
 
   return (
     <div className="space-y-6">
@@ -94,6 +96,67 @@ export function MacroDashboard() {
 
       {data && (
         <>
+          {/* ── Composite Macro Regime Verdict Banner ── */}
+          <div
+            className={`rounded-3xl border p-5 backdrop-blur-xl transition ${
+              macroRegime.regime === "RISK_ON"
+                ? "border-emerald-300/80 bg-emerald-50/70 dark:border-emerald-800/60 dark:bg-emerald-950/25"
+                : macroRegime.regime === "RISK_OFF"
+                ? "border-rose-300/80 bg-rose-50/70 dark:border-rose-800/60 dark:bg-rose-950/25"
+                : "border-amber-300/80 bg-amber-50/60 dark:border-amber-800/60 dark:bg-amber-950/20"
+            }`}
+          >
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="space-y-1.5 max-w-3xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-full px-3 py-0.5 text-[11px] font-black tracking-wide ${
+                      macroRegime.regime === "RISK_ON"
+                        ? "bg-emerald-600 text-white"
+                        : macroRegime.regime === "RISK_OFF"
+                        ? "bg-rose-600 text-white"
+                        : "bg-amber-500 text-white"
+                    }`}
+                  >
+                    {macroRegime.regime === "RISK_ON"
+                      ? "🟢 RISK-ON"
+                      : macroRegime.regime === "RISK_OFF"
+                      ? "🔴 RISK-OFF"
+                      : "🟡 NETRAL / SELEKTIF"}
+                  </span>
+                  <h2 className="text-sm font-extrabold text-zinc-950 dark:text-white">
+                    {macroRegime.label}
+                  </h2>
+                  <span className="text-[11px] font-bold tabular-nums text-zinc-500 dark:text-zinc-400">
+                    Skor Makro: {macroRegime.score > 0 ? `+${macroRegime.score}` : macroRegime.score} / 100
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+                  {macroRegime.summary}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2 text-[11px]">
+                {macroRegime.tailwinds.length > 0 && (
+                  <div className="rounded-2xl border border-emerald-200/80 bg-white/80 px-3 py-2 dark:border-emerald-900/50 dark:bg-zinc-900/70">
+                    <div className="font-bold text-emerald-700 dark:text-emerald-400">Penopang (Tailwind)</div>
+                    <div className="mt-0.5 text-zinc-600 dark:text-zinc-300">
+                      {macroRegime.tailwinds.slice(0, 3).join(" · ")}
+                    </div>
+                  </div>
+                )}
+                {macroRegime.headwinds.length > 0 && (
+                  <div className="rounded-2xl border border-rose-200/80 bg-white/80 px-3 py-2 dark:border-rose-900/50 dark:bg-zinc-900/70">
+                    <div className="font-bold text-rose-700 dark:text-rose-400">Tekanan (Headwind)</div>
+                    <div className="mt-0.5 text-zinc-600 dark:text-zinc-300">
+                      {macroRegime.headwinds.slice(0, 3).join(" · ")}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
           {/* ── Section 1: Live Macro Indicators Ticker (Interactive Cards) ── */}
           <div>
             <div className="mb-3 flex items-center justify-between">
@@ -247,11 +310,6 @@ export function MacroDashboard() {
             </div>
 
             <div className="divide-y divide-zinc-200/60 dark:divide-white/[0.06]">
-              {filteredNews.length === 0 && (
-                <p role="status" className="p-5 text-sm text-zinc-600 dark:text-zinc-400">
-                  {data.news.length ? "Belum ada artikel untuk kategori ini." : "Berita dari penerbit belum tersedia. Coba segarkan data."}
-                </p>
-              )}
               {filteredEvents.map((ev) => {
                 const isUrgent = ev.countdownDays <= 7 && ev.countdownDays >= 0;
 
@@ -451,6 +509,11 @@ export function MacroDashboard() {
             </div>
 
             <div className="divide-y divide-zinc-200/60 dark:divide-white/[0.06]">
+              {filteredNews.length === 0 && (
+                <p role="status" className="p-5 text-sm text-zinc-600 dark:text-zinc-400">
+                  {data.news.length ? "Belum ada artikel untuk kategori ini." : "Berita dari penerbit belum tersedia. Coba segarkan data."}
+                </p>
+              )}
               {filteredNews.map((n) => (
                 <a
                   key={n.id}

@@ -676,7 +676,7 @@ export function AiChatbot() {
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#9A83FF]"></span>
           </span>
 
-          <span aria-hidden="true" className="text-base sm:hidden">{open ? "?" : "?"}</span>
+          <span aria-hidden="true" className="text-base sm:hidden">{open ? "✕" : "✦"}</span>
           <span className="hidden text-sm font-bold tracking-tight sm:inline">
             {open ? "Tutup AI" : "🤖 Tanya Analis AI"}
           </span>
@@ -912,13 +912,25 @@ export function AiChatbot() {
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <span className="font-semibold text-zinc-500">Horizon:</span>
                     <select
+                      aria-label="Horizon investasi"
                       value={horizon}
-                      onChange={(e) => updateActiveProfile(e.target.value as any, undefined)}
+                      onChange={(e) => updateActiveProfile(e.target.value as "investing" | "swing" | "scalping", undefined)}
                       className="rounded-lg border border-zinc-200 bg-white px-2 py-0.5 text-[10px] font-bold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
                     >
                       <option value="investing">🌱 Investasi Panjang</option>
                       <option value="swing">📈 Swing Trading</option>
                       <option value="scalping">⚡ Scalping Cepat</option>
+                    </select>
+
+                    <select
+                      aria-label="Profil risiko"
+                      value={risk}
+                      onChange={(e) => updateActiveProfile(undefined, e.target.value as "konservatif" | "moderat" | "agresif")}
+                      className="rounded-lg border border-zinc-200 bg-white px-2 py-0.5 text-[10px] font-bold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                    >
+                      <option value="konservatif">🛡️ Konservatif</option>
+                      <option value="moderat">⚖️ Moderat</option>
+                      <option value="agresif">🔥 Agresif</option>
                     </select>
 
                     {/* App Context Connected Badge */}

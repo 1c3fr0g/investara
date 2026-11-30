@@ -4,28 +4,81 @@ import { Suspense, useEffect, useState } from "react";
 import type { Ihsg } from "@/lib/types";
 import { num } from "@/lib/format";
 import { IhsgSectorMovements } from "./IhsgSectorMovements";
+import { TradingViewChart } from "./TradingViewChart";
 
 function Sparkline({ data, up }: { data: number[]; up: boolean }) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   if (!data || data.length < 2) return null;
   const min = Math.min(...data);
   const max = Math.max(...data);
   const range = max - min || 1;
   const w = 180;
-  const h = 48;
+  const h = 52;
   const pad = 4;
-  const pts = data.map((v, i) => {
-    const x = pad + (i / (data.length - 1)) * (w - pad * 2);
-    const y = h - pad - ((v - min) / range) * (h - pad * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
+  const coords = data.map((v, i) => ({
+    x: pad + (i / (data.length - 1)) * (w - pad * 2),
+    y: h - pad - ((v - min) / range) * (h - pad * 2),
+    v,
+  }));
+  const pts = coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`);
   const stroke = up ? "#16a34a" : "#dc2626";
   const fill = up ? "rgba(22, 163, 74, 0.12)" : "rgba(220, 38, 38, 0.12)";
   const area = `${pts.join(" ")} ${w - pad},${h} ${pad},${h}`;
+  const periodChangePct = data[0] > 0 ? ((data[data.length - 1] - data[0]) / data[0]) * 100 : null;
+  const activePoint = hoverIdx !== null ? coords[hoverIdx] : null;
+
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full overflow-visible" aria-hidden="true">
-      <polygon points={area} fill={fill} />
-      <polyline points={pts.join(" ")} fill="none" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <div className="space-y-1">
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="h-auto w-full overflow-visible cursor-crosshair"
+        role="img"
+        aria-label={`Grafik tren IHSG ${data.length} hari terakhir`}
+        onMouseLeave={() => setHoverIdx(null)}
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1)));
+          setHoverIdx(Math.round(ratio * (data.length - 1)));
+        }}
+      >
+        <polygon points={area} fill={fill} />
+        <polyline points={pts.join(" ")} fill="none" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        {activePoint && (
+          <>
+            <line
+              x1={activePoint.x}
+              y1={pad}
+              x2={activePoint.x}
+              y2={h - pad}
+              stroke={stroke}
+              strokeOpacity={0.35}
+              strokeDasharray="2 2"
+              strokeWidth={1}
+            />
+            <circle cx={activePoint.x} cy={activePoint.y} r={3.2} fill={stroke} stroke="#fff" strokeWidth={1.2} />
+          </>
+        )}
+      </svg>
+      <div className="flex items-center justify-between gap-2 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">
+        {activePoint ? (
+          <span className="font-bold text-zinc-800 dark:text-zinc-100">
+            Hari #{(hoverIdx ?? 0) + 1}: {num(activePoint.v, 2)}
+          </span>
+        ) : (
+          <span>Tren {data.length} hari</span>
+        )}
+        {periodChangePct !== null && (
+          <span className={`font-bold ${periodChangePct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+            {periodChangePct >= 0 ? "+" : ""}
+            {num(periodChangePct, 1)}%
+          </span>
+        )}
+      </div>
+      <div className="flex items-center justify-between text-[9.5px] tabular-nums text-zinc-400">
+        <span>L: {num(min, 0)}</span>
+        <span>H: {num(max, 0)}</span>
+      </div>
+    </div>
   );
 }
 
@@ -144,6 +197,7 @@ export function IhsgChart() {
   const [quoteFailed, setQuoteFailed] = useState(false);
   const [marketInfo, setMarketInfo] = useState(DEFAULT_MARKET_STATE);
   const [showSchedule, setShowSchedule] = useState(false);
+  const [showTradingView, setShowTradingView] = useState(true);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -222,9 +276,8 @@ export function IhsgChart() {
             </div>
 
             {d && d.seri.length > 1 && (
-              <div className="hidden w-32 shrink-0 sm:block xl:w-44">
+              <div className="hidden w-36 shrink-0 sm:block xl:w-48">
                 <Sparkline data={d.seri} up={up} />
-                <span className="block text-right text-[10px] text-zinc-400 pt-1">Tren 45 hari terakhir</span>
               </div>
             )}
           </div>
@@ -290,6 +343,36 @@ export function IhsgChart() {
             </div>
           </div>
         </div>
+        {/* ── TradingView Chart IHSG (IDX:COMPOSITE) ── */}
+        <div className="mt-5 border-t border-slate-200/70 pt-4 dark:border-white/10">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-xs font-extrabold tracking-tight text-foreground sm:text-sm">
+                📊 Grafik TradingView IHSG (IDX:COMPOSITE)
+              </h3>
+              <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                Delay ~15 mnt (Aturan BEI)
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-expanded={showTradingView}
+              onClick={() => setShowTradingView((open) => !open)}
+              className="ios-glass-pill rounded-full px-3 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100"
+            >
+              {showTradingView ? "Sembunyikan Grafik ▲" : "Tampilkan Grafik IHSG ▼"}
+            </button>
+          </div>
+          {showTradingView && (
+            <TradingViewChart
+              symbol="IDX:COMPOSITE"
+              type="index"
+              height={520}
+              defaultInterval="15"
+            />
+          )}
+        </div>
+
         <Suspense fallback={<p className="mt-4 text-xs text-slate-600 dark:text-slate-300">Memuat pergerakan sektor…</p>}>
           <IhsgSectorMovements />
         </Suspense>

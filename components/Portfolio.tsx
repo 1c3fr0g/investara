@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import type { CryptoItem, Detail, ListResponse } from "@/lib/types";
 import { compact, num, pct, rp, signedPct } from "@/lib/format";
 import { averageOpenBuyPrices, cryptoQuantityUnits, validPortfolioSymbol, type PortfolioMarket } from "@/lib/portfolio";
+import { parseIndonesianNumber, parsePortfolioCsv } from "@/lib/portfolioCsv";
 import { convertCryptoPrice, USD_TO_IDR, type CryptoPriceCurrency } from "@/lib/cryptoCurrency";
 import { Card } from "./ui";
 import { LoginButtons } from "./AuthButtons";
@@ -212,6 +213,17 @@ function PortfolioView({ market }: { market: PortfolioMarket }) {
     setItems(j.items);
   }
 
+  async function imporCsv(parsed: Omit<Holding, "id">[]) {
+    const r = await fetch("/api/portofolio", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: parsed }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(j?.error ?? "Gagal mengimpor CSV portofolio.");
+    await loadPortfolio();
+  }
+
   async function impor() {
     const r = await fetch("/api/portofolio", {
       method: "POST",
@@ -250,6 +262,7 @@ function PortfolioView({ market }: { market: PortfolioMarket }) {
       onRemoveTx={hapusTransaksi}
       legacyCount={legacy.length}
       onImport={impor}
+      onImportCsv={imporCsv}
       onDismissLegacy={() => {
         localStorage.removeItem(LEGACY_KEY);
         setLegacy([]);
@@ -270,6 +283,7 @@ function PortfolioBody({
   onRemoveTx,
   legacyCount,
   onImport,
+  onImportCsv,
   onDismissLegacy,
 }: {
   market: PortfolioMarket;
@@ -283,6 +297,7 @@ function PortfolioBody({
   onRemoveTx: (id: string) => Promise<void>;
   legacyCount: number;
   onImport: () => void;
+  onImportCsv: (items: Omit<Holding, "id">[]) => Promise<void>;
   onDismissLegacy: () => void;
 }) {
   const cryptoMarket = market === "crypto";
@@ -314,6 +329,12 @@ function PortfolioBody({
   const [savingTrade, setSavingTrade] = useState(false);
   const [positionError, setPositionError] = useState("");
   const [positionNotice, setPositionNotice] = useState("");
+
+  // Bulk CSV Import states (Stock portfolio)
+  const [showCsvImport, setShowCsvImport] = useState(false);
+  const [csvText, setCsvText] = useState("");
+  const [csvStatus, setCsvStatus] = useState<{ kind: "error" | "ok"; message: string } | null>(null);
+  const [importingCsv, setImportingCsv] = useState(false);
 
   // Edit holding states
   const [editing, setEditing] = useState<Holding | null>(null);
@@ -353,8 +374,8 @@ function PortfolioBody({
   async function simpanEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!editing || savingEdit) return;
-    const h = convertCryptoPrice(Number(editHarga), editCurrency, "IDR");
-    const l = Number(editLot);
+    const h = cryptoMarket ? convertCryptoPrice(Number(editHarga), editCurrency, "IDR") : parseIndonesianNumber(editHarga);
+    const l = cryptoMarket ? Number(editLot) : parseIndonesianNumber(editLot);
     if (!(h > 0 && h <= (cryptoMarket ? 1e12 : 1e9))) return setEditErr("Harga beli di luar batas pencatatan.");
     if (!validQuantity(l) || l > 1e9) return setEditErr(quantityError);
     setEditErr("");
@@ -481,8 +502,8 @@ function PortfolioBody({
     e.preventDefault();
     if (savingTrade || !ready) return;
     const k = (picked ?? kode).trim().toUpperCase();
-    const h = cryptoMarket ? convertCryptoPrice(Number(harga), buyCurrency, "IDR") : Number(harga.replace(/[^\d.]/g, ""));
-    const l = Number(cryptoMarket ? lot : lot.replace(/[^\d.]/g, ""));
+    const h = cryptoMarket ? convertCryptoPrice(Number(harga), buyCurrency, "IDR") : parseIndonesianNumber(harga);
+    const l = cryptoMarket ? Number(lot) : parseIndonesianNumber(lot);
     if (!validPortfolioSymbol(k, market)) return setErr(cryptoMarket ? "Pilih kode koin yang valid." : "Pilih kode saham yang valid (4 karakter).");
     if (!(h > 0) || (cryptoMarket && h > 1e12)) return setErr(cryptoMarket ? "Harga beli di luar batas pencatatan." : "Harga rata-rata beli harus lebih dari 0.");
     if (!validQuantity(l)) return setErr(quantityError);
@@ -508,9 +529,9 @@ function PortfolioBody({
     e.preventDefault();
     if (savingTrade || !ready) return;
     const k = txKode.trim().toUpperCase();
-    const h = cryptoMarket ? convertCryptoPrice(Number(txHarga), txCurrency, "IDR") : Number(txHarga.replace(/[^\d.]/g, ""));
-    const l = Number(cryptoMarket ? txLot : txLot.replace(/[^\d.]/g, ""));
-    const fee = Number(cryptoMarket ? txFee : txFee.replace(/[^\d.]/g, "")) || 0;
+    const h = cryptoMarket ? convertCryptoPrice(Number(txHarga), txCurrency, "IDR") : parseIndonesianNumber(txHarga);
+    const l = cryptoMarket ? Number(txLot) : parseIndonesianNumber(txLot);
+    const fee = (cryptoMarket ? Number(txFee) : parseIndonesianNumber(txFee)) || 0;
     if (!validPortfolioSymbol(k, market)) return setTxErr(cryptoMarket ? "Pilih kode koin yang valid." : "Pilih kode saham yang valid (4 karakter).");
     if (!(h > 0) || (cryptoMarket && h > 1e12)) return setTxErr(cryptoMarket ? "Harga transaksi di luar batas pencatatan." : "Harga transaksi harus lebih dari 0.");
     if (!validQuantity(l)) return setTxErr(quantityError);
@@ -619,6 +640,53 @@ function PortfolioBody({
     for (let i = 0; i < n; i++) div += totalDivNet * Math.pow(1 + gd / 100, i);
     return { n, nilai, div, total: nilai + div, ret: totalModal ? ((nilai + div - totalModal) / totalModal) * 100 : 0 };
   });
+
+  async function handleBulkCsvImport(e: React.FormEvent) {
+    e.preventDefault();
+    if (importingCsv) return;
+    const { items: parsed, errors } = parsePortfolioCsv(csvText);
+    if (parsed.length === 0) {
+      setCsvStatus({ kind: "error", message: errors[0] ?? "Tidak ada baris valid untuk diimpor." });
+      return;
+    }
+    setImportingCsv(true);
+    setCsvStatus(null);
+    try {
+      await onImportCsv(parsed);
+      setCsvStatus({
+        kind: "ok",
+        message: `Berhasil mengimpor ${parsed.length} posisi saham${errors.length ? ` (${errors.length} baris dilewati)` : ""}.`,
+      });
+      setCsvText("");
+    } catch (errCsv) {
+      setCsvStatus({ kind: "error", message: errCsv instanceof Error ? errCsv.message : "Gagal mengimpor CSV." });
+    } finally {
+      setImportingCsv(false);
+    }
+  }
+
+  function handleCsvFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setCsvText(reader.result);
+        setCsvStatus(null);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  }
+
+  const pricedAttributionRows = rows.filter((r): r is Row & { pl: number } => r.pl !== null).sort((a, b) => b.pl - a.pl);
+  const pnlAttribution = {
+    topWinner: pricedAttributionRows.length > 0 && pricedAttributionRows[0].pl > 0 ? pricedAttributionRows[0] : null,
+    topDrag:
+      pricedAttributionRows.length > 0 && pricedAttributionRows[pricedAttributionRows.length - 1].pl < 0
+        ? pricedAttributionRows[pricedAttributionRows.length - 1]
+        : null,
+  };
 
   // Export CSV functions
   function exportHoldingsCSV() {
@@ -730,6 +798,19 @@ function PortfolioBody({
             </button>
           </div>
 
+          {!cryptoMarket && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowCsvImport((open) => !open);
+                setCsvStatus(null);
+              }}
+              className="flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 shadow-sm hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              <span>📤</span> Impor CSV
+            </button>
+          )}
+
           <button
             onClick={tab === "transaksi" ? exportTransactionsCSV : exportHoldingsCSV}
             className="flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 shadow-sm hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
@@ -738,6 +819,59 @@ function PortfolioBody({
           </button>
         </div>
       </div>
+
+      {/* Bulk CSV Import Panel */}
+      {!cryptoMarket && showCsvImport && (
+        <Card className="space-y-4 border-emerald-200/80 dark:border-emerald-900/50">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-zinc-950 dark:text-zinc-100">Impor Massal Portofolio dari CSV</h2>
+              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                Unggah file CSV atau tempel daftar saham dengan format <code className="font-mono font-semibold">KODE,HARGA_BELI,LOT</code> (pemisah koma atau titik koma). Maksimal 200 baris.
+              </p>
+            </div>
+            <label className="cursor-pointer rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+              📂 Pilih File .CSV
+              <input type="file" accept=".csv,.txt,text/csv" onChange={handleCsvFileUpload} className="hidden" />
+            </label>
+          </div>
+          <form onSubmit={handleBulkCsvImport} className="space-y-3">
+            <textarea
+              rows={4}
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              placeholder={"KODE,HARGA_BELI,LOT\nBBCA,9500,10\nBBRI,4800,25"}
+              className={`${input} font-mono text-xs`}
+            />
+            {csvStatus && (
+              <p
+                role={csvStatus.kind === "error" ? "alert" : "status"}
+                className={`text-xs font-semibold ${
+                  csvStatus.kind === "error" ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+                }`}
+              >
+                {csvStatus.message}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="submit"
+                disabled={importingCsv || !csvText.trim()}
+                className="rounded-xl bg-green-600 px-4 py-2 text-xs font-bold text-white hover:bg-green-700 disabled:opacity-50"
+              >
+                {importingCsv ? "Mengimpor..." : "Impor ke Portofolio"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCsvImport(false)}
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300"
+              >
+                Tutup
+              </button>
+            </div>
+          </form>
+        </Card>
+      )}
 
       {legacyCount > 0 && (
         <Card className="flex flex-wrap items-center justify-between gap-3 bg-green-50/60 dark:bg-zinc-800/60">
@@ -924,6 +1058,38 @@ function PortfolioBody({
                     <dd className={`font-bold tabular-nums ${tone(ihsgPct)}`}>{signedPct(ihsgPct)}</dd>
                   </div>
                 </dl>
+
+                {/* P&L Attribution Highlight */}
+                {(pnlAttribution.topWinner || pnlAttribution.topDrag) && (
+                  <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                    {pnlAttribution.topWinner && (
+                      <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/25">
+                        <div className="font-semibold text-emerald-700 dark:text-emerald-400">Kontributor Terbesar</div>
+                        <div className="mt-1 flex items-baseline justify-between gap-2 font-bold tabular-nums">
+                          <Link href={`/saham/${pnlAttribution.topWinner.kode}`} className="hover:underline text-zinc-900 dark:text-white">
+                            {pnlAttribution.topWinner.kode}
+                          </Link>
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            +{formatValue(pnlAttribution.topWinner.pl)} ({signedPct(pnlAttribution.topWinner.plPct)})
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    {pnlAttribution.topDrag && (
+                      <div className="rounded-xl border border-rose-200/70 bg-rose-50/50 p-3 text-xs dark:border-rose-900/50 dark:bg-rose-950/25">
+                        <div className="font-semibold text-rose-700 dark:text-rose-400">Penahan Kinerja</div>
+                        <div className="mt-1 flex items-baseline justify-between gap-2 font-bold tabular-nums">
+                          <Link href={`/saham/${pnlAttribution.topDrag.kode}`} className="hover:underline text-zinc-900 dark:text-white">
+                            {pnlAttribution.topDrag.kode}
+                          </Link>
+                          <span className="text-rose-600 dark:text-rose-400">
+                            {formatValue(pnlAttribution.topDrag.pl)} ({signedPct(pnlAttribution.topDrag.plPct)})
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </Card>}
           </div>

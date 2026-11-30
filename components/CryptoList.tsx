@@ -44,9 +44,10 @@ export function CryptoList() {
   const [currency, setCurrency] = useState<"IDR" | "USD">("IDR");
   const [category, setCategory] = useState<CryptoCategory>("Semua");
   const [search, setSearch] = useState("");
-  const [sortKey, setSortKey] = useState<"mcap" | "price" | "change_24h" | "volume">("mcap");
+  const [sortKey, setSortKey] = useState<"mcap" | "price" | "change_24h" | "volume">("volume");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<25 | 50 | 100>(50);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const request = useRef<AbortController | null>(null);
 
@@ -59,7 +60,7 @@ export function CryptoList() {
     try {
       const q = new URLSearchParams({
         page: String(page),
-        size: "25",
+        size: String(pageSize),
         sort: sortKey,
         dir: sortDir,
         ...(search ? { q: search } : {}),
@@ -89,7 +90,7 @@ export function CryptoList() {
       request.current?.abort();
       request.current = null;
     };
-  }, [category, search, sortKey, sortDir, page]);
+  }, [category, search, sortKey, sortDir, page, pageSize]);
 
   useEffect(() => {
     if (!autoRefresh) return;
@@ -98,7 +99,7 @@ export function CryptoList() {
       fetchData(false, true);
     }, 15000);
     return () => clearInterval(interval);
-  }, [autoRefresh, category, search, sortKey, sortDir, page]);
+  }, [autoRefresh, category, search, sortKey, sortDir, page, pageSize]);
 
   const handleSort = (key: typeof sortKey) => {
     if (sortKey === key) {
@@ -124,7 +125,7 @@ export function CryptoList() {
   };
 
   const formatBigNum = (usd: number | null, idr: number | null) => {
-    if (usd === null || idr === null) return "?";
+    if (usd === null || idr === null) return "—";
     if (currency === "USD") {
       if (usd >= 1e12) return `$${(usd / 1e12).toFixed(2)} Triliun`;
       if (usd >= 1e9) return `$${(usd / 1e9).toFixed(2)} Miliar`;
@@ -147,7 +148,7 @@ export function CryptoList() {
             <p className="mt-2 text-lg font-bold text-zinc-900 dark:text-zinc-100 sm:text-xl">
               {formatBigNum(data.stats.totalMarketCapUsd, data.stats.totalMarketCapUsd === null ? null : data.stats.totalMarketCapUsd * 15850)}
             </p>
-            <span className="text-[11px] text-zinc-400 dark:text-zinc-500">Yahoo Finance ? {data.stats.marketCapCoverage} aset</span>
+            <span className="text-[11px] text-zinc-400 dark:text-zinc-500">Yahoo Finance · {data.stats.marketCapCoverage} aset</span>
           </Card>
 
           <Card className="p-5 sm:p-6">
@@ -155,7 +156,7 @@ export function CryptoList() {
             <p className="mt-2 text-lg font-bold text-zinc-900 dark:text-zinc-100 sm:text-xl">
               {formatBigNum(data.stats.totalVolume24hUsd, data.stats.totalVolume24hUsd === null ? null : data.stats.totalVolume24hUsd * 15850)}
             </p>
-            <span className="text-[11px] text-zinc-400 dark:text-zinc-500">Binance Spot ? {data.stats.volumeCoverage} aset</span>
+            <span className="text-[11px] text-zinc-400 dark:text-zinc-500">Binance Spot · {data.stats.volumeCoverage} koin aktif</span>
           </Card>
 
           <Card className="p-5 sm:p-6">
@@ -163,7 +164,7 @@ export function CryptoList() {
               <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Porsi BTC Terpantau</span>
             </div>
             <p className="mt-2 text-lg font-bold text-orange-600 dark:text-orange-400 sm:text-xl">
-              {data.stats.btcDominance === null ? "?" : data.stats.btcDominance.toFixed(1) + "%"}
+              {data.stats.btcDominance === null ? "—" : data.stats.btcDominance.toFixed(1) + "%"}
             </p>
             <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
               Dari kapitalisasi yang tersedia
@@ -209,13 +210,13 @@ export function CryptoList() {
                 <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Crypto Fear &amp; Greed</span>
                 <div className="mt-2 flex items-baseline gap-2">
                   <span className={`text-lg sm:text-xl ${fgStyle.text}`}>
-                    {index.value === null ? "?" : index.value + "/100"}
+                    {index.value === null ? "—" : index.value + "/100"}
                   </span>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${fgStyle.badge}`}>
                     {index.sentiment}
                   </span>
                 </div>
-                <span className="text-[11px] text-zinc-400 dark:text-zinc-500">Alternative.me{index.stale ? " ? Data tersimpan" : ""}{index.observedAt !== null ? " ? " + new Date(index.observedAt).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" }) : ""}</span>
+                <span className="text-[11px] text-zinc-400 dark:text-zinc-500">Alternative.me{index.stale ? " · Data tersimpan" : ""}{index.observedAt !== null ? " · " + new Date(index.observedAt).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" }) : ""}</span>
               </Card>
             );
           })()}
@@ -225,15 +226,42 @@ export function CryptoList() {
       {/* Control & Filter Strip */}
       <div className="crystal-intro flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="crystal-title">
-            Pasar Cryptocurrency
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="crystal-title">
+              Pasar Cryptocurrency
+            </h1>
+            {data && (
+              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                {data.total.toLocaleString("id-ID")} Koin Binance Spot Live
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            Daftar koin kripto global berperingkat kapitalisasi pasar terbesar dengan live spot Binance (USDT) &amp; rekomendasi kuantitatif.
+            Seluruh pasangan koin aktif Binance Spot (USDT) secara real-time lengkap dengan Pro Chart WebSocket, indikator multi-pane &amp; drawing tools.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {/* Page Size Selector */}
+          <div className="flex items-center rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900">
+            {([25, 50, 100] as const).map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                onClick={() => {
+                  setPageSize(sz);
+                  setPage(1);
+                }}
+                className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${
+                  pageSize === sz
+                    ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100"
+                    : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                }`}
+              >
+                {sz}
+              </button>
+            ))}
+          </div>
           {/* Currency Toggle */}
           <div className="flex items-center rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900">
             <button

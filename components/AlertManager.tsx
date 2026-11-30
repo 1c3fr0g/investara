@@ -73,6 +73,44 @@ function AlertView({ initialCode }: { initialCode: string }) {
   const [error, setError] = useState("");
   const [listError, setListError] = useState("");
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [liveRefPrice, setLiveRefPrice] = useState<{ kode: string; harga: number } | null>(null);
+
+  // Fetch reference live price whenever a valid 4-char ticker is entered for 1-click preset targets
+  useEffect(() => {
+    const k = kode.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4}$/.test(k)) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/saham/${k}`, { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!ctrl.signal.aborted && typeof d?.harga === "number" && d.harga > 0) {
+            setLiveRefPrice({ kode: k, harga: d.harga });
+          } else if (!ctrl.signal.aborted) {
+            setLiveRefPrice(null);
+          }
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) setLiveRefPrice(null);
+        });
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [kode]);
+
+  function applyPercentPreset(deltaPct: number) {
+    if (!liveRefPrice) return;
+    const raw = liveRefPrice.harga * (1 + deltaPct / 100);
+    const tick = raw < 200 ? 1 : raw < 500 ? 2 : raw < 2000 ? 5 : raw < 5000 ? 10 : 25;
+    const rounded = Math.max(tick, Math.round(raw / tick) * tick);
+    setKondisi(deltaPct >= 0 ? "DIATAS" : "DIBAWAH");
+    setTargetHarga(String(rounded));
+    if (!catatan.trim()) {
+      setCatatan(deltaPct >= 0 ? `Take profit +${deltaPct}%` : `Area beli / SL ${deltaPct}%`);
+    }
+  }
 
   const loadAlerts = (signal?: AbortSignal) =>
     fetch("/api/alerts", { signal })
@@ -276,6 +314,29 @@ function AlertView({ initialCode }: { initialCode: string }) {
               className="mt-1 w-full rounded-xl border border-zinc-200 bg-white p-2.5 text-sm outline-none transition focus:border-green-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
             />
           </label>
+
+          {liveRefPrice && liveRefPrice.kode === kode.trim().toUpperCase() && (
+            <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3.5 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-900/60">
+              <span className="font-semibold text-zinc-600 dark:text-zinc-300">
+                Harga {liveRefPrice.kode} kini: <strong className="text-zinc-950 dark:text-white tabular-nums">{rp(liveRefPrice.harga)}</strong>
+              </span>
+              <span className="text-zinc-400">· Target cepat:</span>
+              {[-5, -3, 3, 5, 10].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => applyPercentPreset(p)}
+                  className={`rounded-lg px-2 py-0.5 text-[11px] font-bold transition ${
+                    p > 0
+                      ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+                      : "bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
+                  }`}
+                >
+                  {p > 0 ? `+${p}%` : `${p}%`}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="sm:col-span-2 lg:col-span-4 flex items-center justify-between pt-2">
             {error && <span className="text-xs font-semibold text-rose-600">{error}</span>}

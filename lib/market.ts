@@ -21,6 +21,20 @@ export const isKnownCode = (k: string) => EMITEN_BY_CODE.has(k);
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
+/**
+ * Guards against Yahoo Finance's currency-mismatch PBV bug on USD-reporting IDX stocks
+ * (e.g., MBMA/ADRO/MDKA where IDR price is divided by USD bookValue, yielding > 10,000x).
+ */
+function safeIdxPbv(rawPbv: unknown, bookValue: unknown, harga: number | null): number | null {
+  const pbv = num(rawPbv);
+  if (pbv === null || pbv <= 0) return null;
+  const bv = num(bookValue);
+  if (pbv > 500 && harga !== null && harga >= 50 && bv !== null && bv > 0 && bv < 5) {
+    return null;
+  }
+  return pbv;
+}
+
 export async function getPaperIntradayBars(kode: string, from: number, to: number): Promise<PaperBar[]> {
   const { quotes } = await yf.chart(`${kode}.JK`, {
     period1: new Date(from), period2: new Date(to), interval: "5m", includePrePost: false, return: "array",
@@ -83,7 +97,7 @@ async function loadUniverse(force: boolean): Promise<ListItem[]> {
         perubahan_pct: num(q.regularMarketChangePercent),
         mcap: num(q.marketCap),
         per: num(q.trailingPE),
-        pbv: num(q.priceToBook),
+        pbv: safeIdxPbv(q.priceToBook, q.bookValue, harga),
         yield_pct: dps !== null && dps > 0 ? (dps / harga) * 100 : null,
         volume,
         nilai,
@@ -297,7 +311,7 @@ export async function getDetail(kode: string, force = false): Promise<Detail> {
     mcap: num(quote.marketCap),
     per: num(quote.trailingPE),
     per_forward: num(quote.forwardPE),
-    pbv: num(quote.priceToBook),
+    pbv: safeIdxPbv(quote.priceToBook, quote.bookValue, harga),
     eps: num(quote.epsTrailingTwelveMonths) ?? num(ks?.trailingEps),
     bvps: num(quote.bookValue) ?? num(ks?.bookValue),
     peg: num(ks?.pegRatio),

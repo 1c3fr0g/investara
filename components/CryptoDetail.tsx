@@ -525,7 +525,7 @@ export function CryptoDetail({ symbol }: { symbol: string }) {
                     : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                 }`}
               >
-                Candlestick (Binance Spot)
+                Candlestick TradingView (Live)
               </button>
               <button
                 onClick={() => setChartView("simple")}
@@ -541,10 +541,10 @@ export function CryptoDetail({ symbol }: { symbol: string }) {
           </div>
         </div>
 
-        {/* View 1: Advanced TradingView & Binance Chart */}
+        {/* View 1: Advanced TradingView Real-Time Chart */}
         {chartView === "tradingview" ? (
           <div className="mt-5">
-            <TradingViewChart symbol={data.symbol} height={chartHeight} />
+            <TradingViewChart symbol={data.symbol} type="crypto" height={chartHeight} defaultInterval="15" />
           </div>
         ) : (
           /* View 2: Simple Area Line Chart */
