@@ -13,6 +13,7 @@ import { LoginButtons } from "./AuthButtons";
 import { LineChart } from "./Charts";
 import { StockLogo } from "./StockLogo";
 import { CoinIcon } from "./CoinIcon";
+import { PortfolioCoachPanel } from "./PortfolioCoachPanel";
 
 type Holding = { id: string; kode: string; harga_beli: number; lot: number; transactionId?: string };
 
@@ -962,6 +963,25 @@ function PortfolioBody({
       {/* TAB 1: Ringkasan & Alokasi */}
       {tab === "ringkasan" && (
         <div className="space-y-6">
+          {/* Health Check, Annual Dividend Estimate, Personal Win-Rate & Average Down Calculator */}
+          <PortfolioCoachPanel
+            holdings={rows.map((r) => ({
+              kode: r.kode,
+              sektor: r.d?.sektor ?? "Lainnya",
+              nilai: r.nilai ?? r.modal,
+              modal: r.modal,
+              divTahun: r.divTahun,
+            }))}
+            quickOptions={rows.map((r) => ({
+              kode: r.kode,
+              harga_beli: r.harga_beli,
+              lot: r.lot,
+              harga_pasar: r.d?.harga ?? null,
+            }))}
+            transactions={transactions}
+            isCrypto={cryptoMarket}
+          />
+
           {/* Sector Allocation & Benchmark Grid */}
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Sector Pie/Donut Chart */}

@@ -245,10 +245,22 @@ test("actionHub computes lot sizing, regime strategy advice, and unified recomme
     calculatePositionPlan,
     calculateRiskBasedPositionPlan,
     computeInvestmentPricePlan,
+    computeRecommendationValidity,
     evaluateConfluence,
     buildStrategyAdvice,
     buildActionHubSnapshot,
   } = loadLibrary("actionHub");
+
+  // 0. Validity dates always land on BEI weekday close (16:00 WIB = 09:00 UTC)
+  // Wed Dec 2, 2026 09:00 WIB (02:00 UTC) + 5 trading days = Wed Dec 9, 2026 16:00 WIB (09:00 UTC)
+  const wedMorning = Date.UTC(2026, 11, 2, 2, 0, 0);
+  const swingValidity = computeRecommendationValidity(wedMorning, "swing");
+  assert.equal(swingValidity.updatedAt, wedMorning);
+  assert.equal(swingValidity.validUntil, Date.UTC(2026, 11, 9, 9, 0, 0));
+  const fundValidity = computeRecommendationValidity(wedMorning, "fundamental");
+  assert.ok(fundValidity.validUntil > swingValidity.validUntil);
+  const validDow = new Date(fundValidity.validUntil + 7 * 3600 * 1000).getUTCDay();
+  assert.ok(validDow >= 1 && validDow <= 5);
 
   // 0a. Risk-based lot sizing caps max loss when Stop Loss hits
   // Entry 2720, SL 2660 -> risk per lot = 60 * 100 = Rp 6.000 -> Rp 250.000 / 6.000 = 41 lots
@@ -428,4 +440,127 @@ test("actionHub computes lot sizing, regime strategy advice, and unified recomme
   assert.equal(snap.risks.length, 1);
   assert.equal(snap.risks[0].kode, "BTPS");
   assert.equal(snap.topSectors[0].nama, "Keuangan");
+  assert.ok(snap.validity.swing.validUntil > snap.updatedAt);
+  assert.ok(snap.validity.fundamental.validUntil > snap.validity.swing.validUntil);
+});
+
+test("portfolioAnalytics computes Average Down BEP, Portfolio Health warnings, and FIFO Win-Rate", () => {
+  const {
+    calculateAverageDown,
+    evaluatePortfolioHealth,
+    computePersonalTradeStats,
+  } = loadLibrary("portfolioAnalytics");
+
+  // 1. Average Down: 10 lots @ 3000 + 10 lots @ 2600 -> avg 2800, BEP from 2600 = +7.69%
+  const avg = calculateAverageDown({
+    currentAvgPrice: 3000,
+    currentLots: 10,
+    addPrice: 2600,
+    addLots: 10,
+    lotSize: 100,
+  });
+  assert.equal(avg.valid, true);
+  assert.equal(avg.totalLots, 20);
+  assert.equal(avg.newAvgPrice, 2800);
+  assert.equal(avg.bepGainNeededPct, 7.69);
+
+  // 2. Portfolio Health detects concentration & computes annual dividend
+  const health = evaluatePortfolioHealth([
+    { kode: "BBCA", sektor: "Keuangan", nilai: 70_000_000, modal: 60_000_000, divTahun: 2_400_000 },
+    { kode: "TLKM", sektor: "Infrastruktur", nilai: 30_000_000, modal: 30_000_000, divTahun: 1_200_000 },
+  ]);
+  assert.equal(health.maxStock.kode, "BBCA");
+  assert.equal(health.maxStock.weightPct, 70);
+  assert.equal(health.estimatedAnnualDividend, 3_600_000);
+  assert.equal(health.portfolioYieldPct, 3.6);
+  assert.ok(health.warnings.some((w) => /BBCA/.test(w)));
+
+  // 3. Personal Trade Stats (FIFO Win-Rate & Profit Factor)
+  const stats = computePersonalTradeStats(
+    [
+      { kode: "BBCA", tipe: "BELI", harga: 9000, lot: 10, fee: 0, tanggal: "2026-10-01", created_at: 1 },
+      { kode: "BBCA", tipe: "JUAL", harga: 9500, lot: 10, fee: 0, tanggal: "2026-10-10", created_at: 2 },
+      { kode: "ANTM", tipe: "BELI", harga: 2800, lot: 10, fee: 0, tanggal: "2026-10-11", created_at: 3 },
+      { kode: "ANTM", tipe: "JUAL", harga: 2700, lot: 10, fee: 0, tanggal: "2026-10-12", created_at: 4 },
+    ],
+    100
+  );
+  assert.equal(stats.closedCount, 2);
+  assert.equal(stats.winCount, 1);
+  assert.equal(stats.lossCount, 1);
+  assert.equal(stats.winRatePct, 50);
+  assert.equal(stats.profitFactor, 5); // +500k / 100k = 5.0x
+  assert.equal(stats.bestTicker.kode, "BBCA");
+  assert.equal(stats.worstTicker.kode, "ANTM");
+});
+
+test("cryptoActionHub filters stablecoins, builds 4 crypto strategies, and computes risk sizing", () => {
+  const {
+    calculateCryptoPosition,
+    buildCryptoActionHubSnapshot,
+  } = loadLibrary("cryptoActionHub");
+
+  const mkCoin = (symbol, price_usd, change_24h, volume_24h_usd, category = "Layer 1") => ({
+    rank: 1,
+    symbol,
+    name: symbol,
+    category,
+    price_usd,
+    price_idr: price_usd * 15850,
+    change_24h,
+    change_7d: null,
+    high_24h_usd: price_usd * 1.04,
+    low_24h_usd: price_usd * 0.96,
+    high_24h_idr: null,
+    low_24h_idr: null,
+    volume_24h_usd,
+    volume_24h_idr: null,
+    market_cap_usd: null,
+    market_cap_idr: null,
+    circulating_supply: null,
+    max_supply: null,
+    ath_usd: null,
+    ath_date: null,
+    atl_usd: null,
+    atl_date: null,
+    ath_change_pct: null,
+    sparkline: [],
+    icon_url: "",
+    quoteSource: "Binance Spot",
+    quoteCurrency: "USDT",
+    observedAt: 1700000000000,
+    stale: false,
+  });
+
+  const snap = buildCryptoActionHubSnapshot({
+    items: [
+      mkCoin("USDT", 1.0, 0.01, 9_000_000_000, "Stablecoin"),
+      mkCoin("BTC", 95000, 3.2, 2_500_000_000, "Layer 1"),
+      mkCoin("ETH", 3400, 4.5, 1_800_000_000, "Layer 1"),
+      mkCoin("SOL", 210, 6.8, 900_000_000, "Layer 1"),
+      mkCoin("SUI", 3.5, -7.2, 250_000_000, "Layer 1"),
+      mkCoin("DOGE", 0.35, -5.5, 600_000_000, "Meme"),
+    ],
+    fearGreed: { value: 55, sentiment: "Netral", observedAt: 1700000000000, stale: false },
+    updatedAt: 1700000000000,
+  });
+
+  assert.equal(snap.btc.priceUsd, 95000);
+  assert.ok(snap.momentum.every((c) => c.symbol !== "USDT"));
+  assert.ok(snap.volume.every((c) => c.symbol !== "USDT"));
+  assert.ok(snap.momentum[0].plan.tp2Usd > snap.momentum[0].plan.entryHighUsd);
+  assert.ok(snap.momentum[0].plan.slUsd < snap.momentum[0].plan.entryLowUsd);
+  assert.equal(snap.rebound[0].symbol, "DOGE"); // highest volume among -3%..-22%
+  assert.ok(snap.validity.bluechip.validUntil > snap.validity.momentum.validUntil);
+
+  const pos = calculateCryptoPosition({
+    amountUsd: 50,
+    sizingMode: "risk",
+    entryUsd: 100,
+    tp2Usd: 112,
+    slUsd: 95,
+  });
+  assert.equal(pos.quantity, 10); // $50 / ($100-$95) = 10 coins
+  assert.equal(pos.estLossSlUsd, 50);
+  assert.equal(pos.estProfitTp2Usd, 120);
 });

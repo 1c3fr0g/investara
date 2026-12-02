@@ -171,21 +171,21 @@ export function StockDetail({ kode }: { kode: string }) {
     negNewsCount >= 2 && negNewsCount > posNewsCount
       ? "AVOID"
       : posNewsCount >= 1 && posNewsCount >= negNewsCount
-      ? "TAKE"
-      : null;
+        ? "TAKE"
+        : null;
 
   const bandarStatus =
     d.bandarmologi?.status === "BIG_ACCUMULATION"
       ? "Akumulasi Masif"
       : d.bandarmologi?.status === "ACCUMULATION"
-      ? "Akumulasi"
-      : d.bandarmologi?.status === "BIG_DISTRIBUTION"
-      ? "Distribusi Masif"
-      : d.bandarmologi?.status === "DISTRIBUTION"
-      ? "Distribusi"
-      : d.bandarmologi?.status === "NEUTRAL"
-      ? "Netral"
-      : null;
+        ? "Akumulasi"
+        : d.bandarmologi?.status === "BIG_DISTRIBUTION"
+          ? "Distribusi Masif"
+          : d.bandarmologi?.status === "DISTRIBUTION"
+            ? "Distribusi"
+            : d.bandarmologi?.status === "NEUTRAL"
+              ? "Netral"
+              : null;
 
   const confluence = evaluateConfluence({
     roe: d.roe_pct,
@@ -200,12 +200,12 @@ export function StockDetail({ kode }: { kode: string }) {
 
   const tradePlanOverlay = d.best_buy
     ? {
-        entryLow: d.best_buy.entryLow,
-        entryHigh: d.best_buy.entryHigh,
-        tp1Price: d.best_buy.tp1Price,
-        tp2Price: d.best_buy.tp2Price,
-        slPrice: d.best_buy.slPrice,
-      }
+      entryLow: d.best_buy.entryLow,
+      entryHigh: d.best_buy.entryHigh,
+      tp1Price: d.best_buy.tp1Price,
+      tp2Price: d.best_buy.tp2Price,
+      slPrice: d.best_buy.slPrice,
+    }
     : null;
 
   const simulasiParams = new URLSearchParams({
@@ -213,14 +213,14 @@ export function StockDetail({ kode }: { kode: string }) {
     nama: d.nama,
     ...(d.best_buy
       ? {
-          entry: String(d.best_buy.entryHigh),
-          tp1: String(Number(d.best_buy.tp1Pct.toFixed(1))),
-          tp2: String(Number(d.best_buy.tp2Pct.toFixed(1))),
-          sl: String(Number(d.best_buy.slPct.toFixed(1))),
-        }
+        entry: String(d.best_buy.entryHigh),
+        tp1: String(Number(d.best_buy.tp1Pct.toFixed(1))),
+        tp2: String(Number(d.best_buy.tp2Pct.toFixed(1))),
+        sl: String(Number(d.best_buy.slPct.toFixed(1))),
+      }
       : d.harga
-      ? { entry: String(d.harga) }
-      : {}),
+        ? { entry: String(d.harga) }
+        : {}),
     score: String(Math.round(a.score)),
     note: `Rencana dari Detail ${d.kode} — ${confluence.verdict}`,
   });
@@ -461,13 +461,12 @@ export function StockDetail({ kode }: { kode: string }) {
 
       {/* ── 4-Pillar Confluence Verdict Strip ── */}
       <div
-        className={`ios-glass-canvas flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
-          confluence.tone === "good"
-            ? "border-emerald-500/30 bg-emerald-500/[0.05]"
-            : confluence.tone === "bad"
+        className={`ios-glass-canvas flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${confluence.tone === "good"
+          ? "border-emerald-500/30 bg-emerald-500/[0.05]"
+          : confluence.tone === "bad"
             ? "border-rose-500/30 bg-rose-500/[0.05]"
             : "border-amber-500/30 bg-amber-500/[0.05]"
-        }`}
+          }`}
       >
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -482,15 +481,14 @@ export function StockDetail({ kode }: { kode: string }) {
             <span
               key={p.key}
               title={p.note}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
-                p.status === "good"
-                  ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                  : p.status === "bad"
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold ${p.status === "good"
+                ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : p.status === "bad"
                   ? "border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300"
                   : p.status === "warn"
-                  ? "border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                  : "border-zinc-300/60 bg-zinc-200/50 text-zinc-600 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300"
-              }`}
+                    ? "border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                    : "border-zinc-300/60 bg-zinc-200/50 text-zinc-600 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300"
+                }`}
             >
               <span>{p.status === "good" ? "✓" : p.status === "bad" ? "✕" : p.status === "warn" ? "!" : "•"}</span>
               <span>{p.label}</span>

@@ -151,6 +151,29 @@ const schema = `
       PRIMARY KEY (user_id, trade_id)
     );
     CREATE INDEX IF NOT EXISTS idx_paper_trade_watches_pending ON paper_trade_watches(status, kode, last_checked);
+    CREATE TABLE IF NOT EXISTS kompas_signals (
+      id TEXT PRIMARY KEY,
+      snapshot_date TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      kode TEXT NOT NULL,
+      nama TEXT NOT NULL,
+      entry_price REAL NOT NULL,
+      tp1_price REAL NOT NULL,
+      tp2_price REAL NOT NULL,
+      sl_price REAL NOT NULL,
+      valid_until INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'OPEN',
+      peak_price REAL NOT NULL,
+      trough_price REAL NOT NULL,
+      latest_price REAL NOT NULL,
+      closed_price REAL,
+      closed_at INTEGER,
+      return_pct REAL NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE(snapshot_date, mode, kode)
+    );
+    CREATE INDEX IF NOT EXISTS idx_kompas_signals_date ON kompas_signals(snapshot_date DESC, created_at DESC);
     `;
 
 type LocalDatabase = { mode: "sqlite"; connection: DatabaseSync; tail: Promise<void> };
@@ -777,4 +800,229 @@ export async function pingDatabase(): Promise<{ ok: boolean; mode: "turso" | "sq
       error: error instanceof Error ? error.message : "Database ping failed",
     };
   }
+}
+
+export type KompasSignalStatus = "OPEN" | "HIT_TP1" | "HIT_TP2" | "HIT_SL" | "EXPIRED";
+
+export type KompasSignalRow = {
+  id: string;
+  snapshot_date: string;
+  mode: string;
+  kode: string;
+  nama: string;
+  entry_price: number;
+  tp1_price: number;
+  tp2_price: number;
+  sl_price: number;
+  valid_until: number;
+  status: KompasSignalStatus;
+  peak_price: number;
+  trough_price: number;
+  latest_price: number;
+  closed_price: number | null;
+  closed_at: number | null;
+  return_pct: number;
+  created_at: number;
+  updated_at: number;
+};
+
+export type KompasSignalInput = {
+  mode: string;
+  kode: string;
+  nama: string;
+  entryPrice: number;
+  tp1Price: number;
+  tp2Price: number;
+  slPrice: number;
+  validUntil: number;
+};
+
+export type KompasTrackRecordSummary = {
+  totalSignals: number;
+  openCount: number;
+  resolvedCount: number;
+  hitTpCount: number;
+  hitSlCount: number;
+  winRatePct: number | null;
+  avgReturnPct: number | null;
+  bestReturnPct: number | null;
+  worstReturnPct: number | null;
+  byMode: Record<string, { total: number; resolved: number; hitTp: number; hitSl: number; avgReturnPct: number | null }>;
+  recentSignals: KompasSignalRow[];
+};
+
+const WIB_ISO_DATE = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" });
+
+export function toWibIsoDate(ms: number): string {
+  return WIB_ISO_DATE.format(new Date(ms));
+}
+
+export async function recordKompasSignals(
+  snapshotDate: string,
+  signals: KompasSignalInput[],
+  now = Date.now()
+): Promise<number> {
+  if (!signals.length) return 0;
+  let inserted = 0;
+  await writeTransaction(async (store) => {
+    const stmt = store.prepare(
+      `INSERT OR IGNORE INTO kompas_signals (
+        id, snapshot_date, mode, kode, nama, entry_price, tp1_price, tp2_price, sl_price,
+        valid_until, status, peak_price, trough_price, latest_price, closed_price, closed_at,
+        return_pct, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?, NULL, NULL, 0, ?, ?)`
+    );
+    for (const sig of signals) {
+      if (!sig.kode || !(sig.entryPrice > 0) || !(sig.tp1Price > 0) || !(sig.tp2Price > 0) || !(sig.slPrice > 0)) {
+        continue;
+      }
+      const id = `${snapshotDate}:${sig.mode}:${sig.kode}`;
+      const res = await stmt.run(
+        id,
+        snapshotDate,
+        sig.mode,
+        sig.kode,
+        sig.nama,
+        sig.entryPrice,
+        sig.tp1Price,
+        sig.tp2Price,
+        sig.slPrice,
+        sig.validUntil,
+        sig.entryPrice,
+        sig.entryPrice,
+        sig.entryPrice,
+        now,
+        now
+      );
+      if ((res?.changes ?? 0) > 0) inserted++;
+    }
+  });
+  return inserted;
+}
+
+export async function evaluateKompasSignals(
+  priceMap: Map<string, number>,
+  now = Date.now()
+): Promise<number> {
+  if (priceMap.size === 0) return 0;
+  const store = await db();
+  const active = (await store
+    .prepare("SELECT * FROM kompas_signals WHERE status IN ('OPEN', 'HIT_TP1') ORDER BY created_at DESC LIMIT 200")
+    .all()) as unknown as KompasSignalRow[];
+  if (!active.length) return 0;
+
+  let updated = 0;
+  await writeTransaction(async (tx) => {
+    const stmt = tx.prepare(
+      `UPDATE kompas_signals
+       SET status = ?, peak_price = ?, trough_price = ?, latest_price = ?,
+           closed_price = ?, closed_at = ?, return_pct = ?, updated_at = ?
+       WHERE id = ?`
+    );
+    for (const row of active) {
+      const livePrice = priceMap.get(row.kode);
+      if (livePrice == null || !Number.isFinite(livePrice) || livePrice <= 0) {
+        if (now > row.valid_until && row.status === "OPEN") {
+          const ret = Number((((row.latest_price / row.entry_price) - 1) * 100).toFixed(2));
+          await stmt.run("EXPIRED", row.peak_price, row.trough_price, row.latest_price, row.latest_price, now, ret, now, row.id);
+          updated++;
+        }
+        continue;
+      }
+
+      const peak = Math.max(row.peak_price, livePrice);
+      const trough = Math.min(row.trough_price, livePrice);
+      let nextStatus: KompasSignalStatus = row.status;
+      let closedPrice: number | null = row.closed_price;
+      let closedAt: number | null = row.closed_at;
+      let retPct = Number((((livePrice / row.entry_price) - 1) * 100).toFixed(2));
+
+      if (livePrice >= row.tp2_price) {
+        nextStatus = "HIT_TP2";
+        closedPrice = row.tp2_price;
+        closedAt = now;
+        retPct = Number((((row.tp2_price / row.entry_price) - 1) * 100).toFixed(2));
+      } else if (livePrice <= row.sl_price && row.status === "OPEN") {
+        nextStatus = "HIT_SL";
+        closedPrice = row.sl_price;
+        closedAt = now;
+        retPct = Number((((row.sl_price / row.entry_price) - 1) * 100).toFixed(2));
+      } else if (livePrice >= row.tp1_price && row.status === "OPEN") {
+        nextStatus = "HIT_TP1";
+      } else if (now > row.valid_until) {
+        nextStatus = row.status === "HIT_TP1" ? "HIT_TP1" : "EXPIRED";
+        closedPrice = livePrice;
+        closedAt = now;
+      }
+
+      await stmt.run(nextStatus, peak, trough, livePrice, closedPrice, closedAt, retPct, now, row.id);
+      updated++;
+    }
+  });
+  return updated;
+}
+
+export async function getKompasTrackRecord(limit = 20): Promise<KompasTrackRecordSummary> {
+  const store = await db();
+  const rows = (await store
+    .prepare("SELECT * FROM kompas_signals ORDER BY snapshot_date DESC, created_at DESC LIMIT 300")
+    .all()) as unknown as KompasSignalRow[];
+
+  let openCount = 0;
+  let resolvedCount = 0;
+  let hitTpCount = 0;
+  let hitSlCount = 0;
+  let winCount = 0;
+  let sumReturn = 0;
+  let bestReturnPct: number | null = null;
+  let worstReturnPct: number | null = null;
+
+  const byMode: KompasTrackRecordSummary["byMode"] = {};
+
+  for (const row of rows) {
+    const isResolved = row.status === "HIT_TP2" || row.status === "HIT_SL" || row.status === "EXPIRED" || row.closed_at !== null;
+    const isTp = row.status === "HIT_TP1" || row.status === "HIT_TP2";
+    const isSl = row.status === "HIT_SL";
+
+    if (!isResolved) openCount++;
+    else resolvedCount++;
+    if (isTp) hitTpCount++;
+    if (isSl) hitSlCount++;
+    if (isTp || (isResolved && row.return_pct > 0)) winCount++;
+
+    sumReturn += row.return_pct;
+    bestReturnPct = bestReturnPct === null ? row.return_pct : Math.max(bestReturnPct, row.return_pct);
+    worstReturnPct = worstReturnPct === null ? row.return_pct : Math.min(worstReturnPct, row.return_pct);
+
+    const bucket = byMode[row.mode] ?? { total: 0, resolved: 0, hitTp: 0, hitSl: 0, avgReturnPct: 0 };
+    bucket.total++;
+    if (isResolved) bucket.resolved++;
+    if (isTp) bucket.hitTp++;
+    if (isSl) bucket.hitSl++;
+    bucket.avgReturnPct = (bucket.avgReturnPct ?? 0) + row.return_pct;
+    byMode[row.mode] = bucket;
+  }
+
+  for (const key of Object.keys(byMode)) {
+    const b = byMode[key];
+    b.avgReturnPct = b.total > 0 ? Number(((b.avgReturnPct ?? 0) / b.total).toFixed(2)) : null;
+  }
+
+  const evaluatedDenom = hitTpCount + hitSlCount + rows.filter((r) => r.status === "EXPIRED").length;
+  const winRatePct = evaluatedDenom > 0 ? Number(((winCount / evaluatedDenom) * 100).toFixed(1)) : null;
+  const avgReturnPct = rows.length > 0 ? Number((sumReturn / rows.length).toFixed(2)) : null;
+
+  return {
+    totalSignals: rows.length,
+    openCount,
+    resolvedCount,
+    hitTpCount,
+    hitSlCount,
+    winRatePct,
+    avgReturnPct,
+    bestReturnPct: bestReturnPct !== null ? Number(bestReturnPct.toFixed(2)) : null,
+    worstReturnPct: worstReturnPct !== null ? Number(worstReturnPct.toFixed(2)) : null,
+    byMode,
+    recentSignals: rows.slice(0, limit),
+  };
 }

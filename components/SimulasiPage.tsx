@@ -411,11 +411,10 @@ export function SimulasiPage() {
             Realized Net PnL
           </div>
           <div
-            className={`mt-1 text-lg font-black tracking-tight tabular-nums ${
-              summary.totalRealizedPnlRp >= 0
-                ? "text-[#22C55E]"
-                : "text-[#FB6767]"
-            }`}
+            className={`mt-1 text-lg font-black tracking-tight tabular-nums ${summary.totalRealizedPnlRp >= 0
+              ? "text-[#22C55E]"
+              : "text-[#FB6767]"
+              }`}
           >
             {summary.totalRealizedPnlRp >= 0 ? "+" : ""}
             {rp(summary.totalRealizedPnlRp)}
@@ -432,11 +431,10 @@ export function SimulasiPage() {
             Floating PnL
           </div>
           <div
-            className={`mt-1 text-lg font-black tracking-tight tabular-nums ${
-              summary.totalUnrealizedPnlRp >= 0
-                ? "text-[#22C55E]"
-                : "text-[#FB6767]"
-            }`}
+            className={`mt-1 text-lg font-black tracking-tight tabular-nums ${summary.totalUnrealizedPnlRp >= 0
+              ? "text-[#22C55E]"
+              : "text-[#FB6767]"
+              }`}
           >
             {summary.totalUnrealizedPnlRp >= 0 ? "+" : ""}
             {rp(summary.totalUnrealizedPnlRp)}
@@ -467,20 +465,18 @@ export function SimulasiPage() {
             type="button"
             aria-pressed={viewMode === "calendar"}
             onClick={() => setViewMode("calendar")}
-            className={`control-button flex-wrap rounded-xl px-2 py-2 text-xs font-bold transition sm:px-4 ${
-              viewMode === "calendar"
-                ? "bg-[#191919] text-white shadow-xs dark:bg-white dark:text-[#191919]"
-                : "text-zinc-500 hover:text-[#191919] dark:text-zinc-400 dark:hover:text-white"
-            }`}
+            className={`control-button flex-wrap rounded-xl px-2 py-2 text-xs font-bold transition sm:px-4 ${viewMode === "calendar"
+              ? "bg-[#191919] text-white shadow-xs dark:bg-white dark:text-[#191919]"
+              : "text-zinc-500 hover:text-[#191919] dark:text-zinc-400 dark:hover:text-white"
+              }`}
           >
             <span aria-hidden="true" className="text-sm">📅</span>
             <span>Kalender</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
-                viewMode === "calendar"
-                  ? "bg-[#9A83FF] text-white"
-                  : "bg-[#9A83FF]/15 text-[#9A83FF] dark:bg-[#9A83FF]/25 dark:text-[#9A83FF]"
-              }`}
+              className={`rounded-full px-2 py-0.5 text-[10px] font-black ${viewMode === "calendar"
+                ? "bg-[#9A83FF] text-white"
+                : "bg-[#9A83FF]/15 text-[#9A83FF] dark:bg-[#9A83FF]/25 dark:text-[#9A83FF]"
+                }`}
             >
               {batchPerformance.length} Batch
             </span>
@@ -490,20 +486,18 @@ export function SimulasiPage() {
             type="button"
             aria-pressed={viewMode === "table"}
             onClick={() => setViewMode("table")}
-            className={`control-button flex-wrap rounded-xl px-2 py-2 text-xs font-bold transition sm:px-4 ${
-              viewMode === "table"
-                ? "bg-[#191919] text-white shadow-xs dark:bg-white dark:text-[#191919]"
-                : "text-zinc-500 hover:text-[#191919] dark:text-zinc-400 dark:hover:text-white"
-            }`}
+            className={`control-button flex-wrap rounded-xl px-2 py-2 text-xs font-bold transition sm:px-4 ${viewMode === "table"
+              ? "bg-[#191919] text-white shadow-xs dark:bg-white dark:text-[#191919]"
+              : "text-zinc-500 hover:text-[#191919] dark:text-zinc-400 dark:hover:text-white"
+              }`}
           >
             <span aria-hidden="true" className="text-sm">📋</span>
             <span>Transaksi</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
-                viewMode === "table"
-                  ? "bg-[#9A83FF] text-white"
-                  : "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-              }`}
+              className={`rounded-full px-2 py-0.5 text-[10px] font-black ${viewMode === "table"
+                ? "bg-[#9A83FF] text-white"
+                : "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                }`}
             >
               {trades.length}
             </span>
@@ -538,410 +532,403 @@ export function SimulasiPage() {
           <div className="flex min-w-0 flex-wrap items-center gap-1.5 self-start rounded-2xl border border-zinc-200/80 bg-zinc-100/90 p-1 backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/80">
             <button
               onClick={() => setActiveTab("all")}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
-                activeTab === "all"
-                  ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white"
-                  : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              }`}
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${activeTab === "all"
+                ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white"
+                : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                }`}
             >
               Semua ({trades.length})
             </button>
             <button
               onClick={() => setActiveTab("open")}
-              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
-                activeTab === "open"
-                  ? "bg-white text-amber-900 shadow-xs dark:bg-zinc-800 dark:text-amber-400"
-                  : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              }`}
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${activeTab === "open"
+                ? "bg-white text-amber-900 shadow-xs dark:bg-zinc-800 dark:text-amber-400"
+                : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                }`}
             >
               <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
               Posisi Berjalan ({openTrades.length})
             </button>
             <button
               onClick={() => setActiveTab("closed")}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
-                activeTab === "closed"
-                  ? "bg-white text-emerald-900 shadow-xs dark:bg-zinc-800 dark:text-emerald-400"
-                  : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              }`}
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${activeTab === "closed"
+                ? "bg-white text-emerald-900 shadow-xs dark:bg-zinc-800 dark:text-emerald-400"
+                : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                }`}
             >
               Riwayat Selesai ({closedTrades.length})
             </button>
           </div>
 
-      {/* ── Section: Active Trades (Posisi Berjalan) ── */}
-      {(activeTab === "all" || activeTab === "open") && (
-        <Card className="overflow-hidden border border-zinc-200/80 bg-white/90 shadow-sm backdrop-blur-2xl dark:border-white/10 dark:bg-zinc-900/70">
-          <div className="border-b border-zinc-200/60 px-5 py-4 dark:border-white/[0.06] flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-base">📈</span>
-              <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                Posisi Berjalan Real-Time ({openTrades.length})
-              </h2>
-              <span className="text-xs text-zinc-400 hidden sm:inline">• Evaluasi otomatis aktif</span>
-            </div>
+          {/* ── Section: Active Trades (Posisi Berjalan) ── */}
+          {(activeTab === "all" || activeTab === "open") && (
+            <Card className="overflow-hidden border border-zinc-200/80 bg-white/90 shadow-sm backdrop-blur-2xl dark:border-white/10 dark:bg-zinc-900/70">
+              <div className="border-b border-zinc-200/60 px-5 py-4 dark:border-white/[0.06] flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-base">📈</span>
+                  <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    Posisi Berjalan Real-Time ({openTrades.length})
+                  </h2>
+                  <span className="text-xs text-zinc-400 hidden sm:inline">• Evaluasi otomatis aktif</span>
+                </div>
 
-            {openTrades.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
-                  Aksi Massal:
-                </span>
-                <button
-                  onClick={handleCloseBatch}
-                  className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 text-xs font-bold text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 transition active:scale-95"
-                  title="Tutup semua posisi pada harga terakhir yang tercatat"
-                >
-                  <span>🔴</span>
-                  <span>Tutup Semua Manual</span>
-                </button>
+                {openTrades.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+                      Aksi Massal:
+                    </span>
+                    <button
+                      onClick={handleCloseBatch}
+                      className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 text-xs font-bold text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 transition active:scale-95"
+                      title="Tutup semua posisi pada harga terakhir yang tercatat"
+                    >
+                      <span>🔴</span>
+                      <span>Tutup Semua Manual</span>
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          <div className="table-scroll">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-zinc-200/60 bg-zinc-50/80 font-bold uppercase tracking-wider text-zinc-400 dark:border-white/[0.06] dark:bg-zinc-800/40 dark:text-zinc-400">
-                <tr>
-                  <th className="px-4 py-3">Emiten</th>
-                  <th className="px-4 py-3 text-right">Entry (Beli)</th>
-                  <th className="px-4 py-3 text-right">Harga Tercatat</th>
-                  <th className="px-4 py-3 text-right">Floating PnL</th>
-                  <th className="px-4 py-3 text-center">Target TP1 / TP2</th>
-                  <th className="px-4 py-3 text-center">Stop Loss</th>
-                  <th className="px-4 py-3 text-center">Peluang Sukses</th>
-                  <th className="px-4 py-3 text-center">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-200/60 dark:divide-white/[0.06]">
-                {openTrades.map((t) => {
-                  const curr = t.currentPrice ?? t.entryPrice;
-                  const pnl = t.unrealizedPnlRp ?? 0;
-                  const pnlPct = t.unrealizedPnlPct ?? 0;
-                  const isUp = pnl >= 0;
+              <div className="table-scroll">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-zinc-200/60 bg-zinc-50/80 font-bold uppercase tracking-wider text-zinc-400 dark:border-white/[0.06] dark:bg-zinc-800/40 dark:text-zinc-400">
+                    <tr>
+                      <th className="px-4 py-3">Emiten</th>
+                      <th className="px-4 py-3 text-right">Entry (Beli)</th>
+                      <th className="px-4 py-3 text-right">Harga Tercatat</th>
+                      <th className="px-4 py-3 text-right">Floating PnL</th>
+                      <th className="px-4 py-3 text-center">Target TP1 / TP2</th>
+                      <th className="px-4 py-3 text-center">Stop Loss</th>
+                      <th className="px-4 py-3 text-center">Peluang Sukses</th>
+                      <th className="px-4 py-3 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-200/60 dark:divide-white/[0.06]">
+                    {openTrades.map((t) => {
+                      const curr = t.currentPrice ?? t.entryPrice;
+                      const pnl = t.unrealizedPnlRp ?? 0;
+                      const pnlPct = t.unrealizedPnlPct ?? 0;
+                      const isUp = pnl >= 0;
 
-                  // Distance calculations
-                  const toTp1Pct = Number((((t.targetTp1 - curr) / curr) * 100).toFixed(1));
-                  const toTp2Pct = Number((((t.targetTp2 - curr) / curr) * 100).toFixed(1));
-                  const toSlPct = Number((((curr - t.stopLoss) / curr) * 100).toFixed(1));
+                      // Distance calculations
+                      const toTp1Pct = Number((((t.targetTp1 - curr) / curr) * 100).toFixed(1));
+                      const toTp2Pct = Number((((t.targetTp2 - curr) / curr) * 100).toFixed(1));
+                      const toSlPct = Number((((curr - t.stopLoss) / curr) * 100).toFixed(1));
 
-                  return (
-                    <tr
-                      key={t.id}
-                      className="hover:bg-zinc-50/90 dark:hover:bg-zinc-800/40 transition"
-                    >
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <StockLogo kode={t.kode} size="sm" />
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <Link
-                                href={`/saham/${t.kode}`}
-                                className="font-extrabold text-sm text-green-700 hover:underline dark:text-green-400"
+                      return (
+                        <tr
+                          key={t.id}
+                          className="hover:bg-zinc-50/90 dark:hover:bg-zinc-800/40 transition"
+                        >
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <StockLogo kode={t.kode} size="sm" />
+                              <div>
+                                <div className="flex items-center gap-1.5">
+                                  <Link
+                                    href={`/saham/${t.kode}`}
+                                    className="font-extrabold text-sm text-green-700 hover:underline dark:text-green-400"
+                                  >
+                                    {t.kode}
+                                  </Link>
+                                  {t.isMsci && (
+                                    <span className="rounded bg-emerald-100 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                                      MSCI
+                                    </span>
+                                  )}
+                                  {t.batchTag && (
+                                    <span className="rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                                      {t.batchTag}
+                                    </span>
+                                  )}
+                                  <span className="text-[10px] text-zinc-400">
+                                    {calculateDuration(t.entryDate)}
+                                  </span>
+                                </div>
+                                <div className="max-w-[150px] truncate text-xs text-zinc-500 dark:text-zinc-400">
+                                  {t.nama}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3.5 text-right tabular-nums">
+                            <div className="font-bold text-zinc-900 dark:text-zinc-100">
+                              {rp(t.entryPrice)}
+                            </div>
+                            <div className="text-[11px] text-zinc-400">
+                              {t.lot} Lot ({compact(t.totalInvested)})
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3.5 text-right tabular-nums">
+                            <div className="font-extrabold text-sm text-zinc-900 dark:text-zinc-100">
+                              <PriceFlash value={curr}>{rp(curr)}</PriceFlash>
+                            </div>
+                            <div className="text-[10px] text-zinc-400">
+                              Tertinggi: {rp(t.highestPrice)}
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3.5 text-right tabular-nums">
+                            <div
+                              className={`font-black text-sm ${isUp
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                                }`}
+                            >
+                              {isUp ? "+" : ""}
+                              {rp(pnl)}
+                            </div>
+                            <div
+                              className={`text-xs font-bold ${isUp
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                                }`}
+                            >
+                              {isUp ? "+" : ""}
+                              {num(pnlPct, 2)}%
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3.5 text-center tabular-nums">
+                            <div className="flex flex-col items-center gap-1">
+                              <div className="flex items-center gap-2 text-xs font-semibold">
+                                <span className="text-emerald-600 dark:text-emerald-400">
+                                  TP1: {rp(t.targetTp1)} (+{num(t.targetTp1Pct, 1)}%)
+                                </span>
+                                <span className="text-teal-600 dark:text-teal-400 font-bold">
+                                  TP2: {rp(t.targetTp2)} (+{num(t.targetTp2Pct, 1)}%)
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-zinc-400">
+                                {curr >= t.targetTp1 ? (
+                                  <span className="text-emerald-600 font-bold">
+                                    🎯 TP1 Tercapai! (+{toTp1Pct <= 0 ? "OK" : toTp1Pct})
+                                  </span>
+                                ) : (
+                                  <span>+{toTp1Pct}% menuju TP1</span>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3.5 text-center tabular-nums">
+                            <div className="font-bold text-rose-600 dark:text-rose-400 text-xs">
+                              {rp(t.stopLoss)} ({num(t.stopLossPct, 1)}%)
+                            </div>
+                            <div className="text-[10px] text-zinc-400">
+                              Bantalan: +{toSlPct}% ke SL
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3.5 text-center">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-black text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                              {t.convictionScore}%
+                            </span>
+                          </td>
+
+                          <td className="px-4 py-3.5 text-center">
+                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                              <button
+                                onClick={() => closeTrade(t.id)}
+                                className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 active:scale-95"
+                                title="Tutup posisi pada harga terakhir yang tercatat"
                               >
-                                {t.kode}
-                              </Link>
-                              {t.isMsci && (
-                                <span className="rounded bg-emerald-100 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-                                  MSCI
-                                </span>
-                              )}
-                              {t.batchTag && (
-                                <span className="rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
-                                  {t.batchTag}
-                                </span>
-                              )}
-                              <span className="text-[10px] text-zinc-400">
-                                {calculateDuration(t.entryDate)}
-                              </span>
+                                Tutup Manual
+                              </button>
+                              <button
+                                onClick={() => deleteTrade(t.id)}
+                                className="text-zinc-400 hover:text-rose-500 p-1 text-xs"
+                                title="Hapus simulasi"
+                              >
+                                ✕
+                              </button>
                             </div>
-                            <div className="max-w-[150px] truncate text-xs text-zinc-500 dark:text-zinc-400">
-                              {t.nama}
+                          </td>
+                        </tr>
+                      );
+                    })}
+
+                    {openTrades.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={8}
+                          className="px-6 py-12 text-center text-sm text-zinc-400 dark:text-zinc-500"
+                        >
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <span className="text-3xl">🎯</span>
+                            <div className="font-bold text-zinc-700 dark:text-zinc-300">
+                              Tidak ada posisi swing yang sedang aktif
                             </div>
+                            <p className="max-w-md text-xs text-zinc-500">
+                              Buka Radar Swing untuk mencari saham berprobabilitas tinggi (90%+), lalu klik tombol{" "}
+                              <strong>&quot;🧪 Simulasikan Buy&quot;</strong>, atau klik tombol di bawah untuk menambah manual.
+                            </p>
+                            <button
+                              onClick={() => setShowAddModal(true)}
+                              className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
+                            >
+                              + Buka Posisi Simulasi
+                            </button>
                           </div>
-                        </div>
-                      </td>
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
 
-                      <td className="px-4 py-3.5 text-right tabular-nums">
-                        <div className="font-bold text-zinc-900 dark:text-zinc-100">
-                          {rp(t.entryPrice)}
-                        </div>
-                        <div className="text-[11px] text-zinc-400">
-                          {t.lot} Lot ({compact(t.totalInvested)})
-                        </div>
-                      </td>
+          {/* ── Section: Closed Trades History (Riwayat Evaluasi) ── */}
+          {(activeTab === "all" || activeTab === "closed") && (
+            <Card className="overflow-hidden border border-zinc-200/80 bg-white/90 shadow-sm backdrop-blur-2xl dark:border-white/10 dark:bg-zinc-900/70">
+              <div className="border-b border-zinc-200/60 px-5 py-4 dark:border-white/[0.06] flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-base">🏆</span>
+                  <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    Riwayat Transaksi &amp; Hasil Evaluasi ({closedTrades.length})
+                  </h2>
+                </div>
+                <div className="text-xs text-zinc-400">
+                  Win Rate: {summary.winRatePct}% ({summary.winningTrades} Menang / {summary.losingTrades} Kalah)
+                </div>
+              </div>
 
-                      <td className="px-4 py-3.5 text-right tabular-nums">
-                        <div className="font-extrabold text-sm text-zinc-900 dark:text-zinc-100">
-                          <PriceFlash value={curr}>{rp(curr)}</PriceFlash>
-                        </div>
-                        <div className="text-[10px] text-zinc-400">
-                          Tertinggi: {rp(t.highestPrice)}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right tabular-nums">
-                        <div
-                          className={`font-black text-sm ${
-                            isUp
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-rose-600 dark:text-rose-400"
-                          }`}
-                        >
-                          {isUp ? "+" : ""}
-                          {rp(pnl)}
-                        </div>
-                        <div
-                          className={`text-xs font-bold ${
-                            isUp
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-rose-600 dark:text-rose-400"
-                          }`}
-                        >
-                          {isUp ? "+" : ""}
-                          {num(pnlPct, 2)}%
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-center tabular-nums">
-                        <div className="flex flex-col items-center gap-1">
-                          <div className="flex items-center gap-2 text-xs font-semibold">
-                            <span className="text-emerald-600 dark:text-emerald-400">
-                              TP1: {rp(t.targetTp1)} (+{num(t.targetTp1Pct, 1)}%)
-                            </span>
-                            <span className="text-teal-600 dark:text-teal-400 font-bold">
-                              TP2: {rp(t.targetTp2)} (+{num(t.targetTp2Pct, 1)}%)
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-zinc-400">
-                            {curr >= t.targetTp1 ? (
-                              <span className="text-emerald-600 font-bold">
-                                🎯 TP1 Tercapai! (+{toTp1Pct <= 0 ? "OK" : toTp1Pct})
-                              </span>
-                            ) : (
-                              <span>+{toTp1Pct}% menuju TP1</span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-center tabular-nums">
-                        <div className="font-bold text-rose-600 dark:text-rose-400 text-xs">
-                          {rp(t.stopLoss)} ({num(t.stopLossPct, 1)}%)
-                        </div>
-                        <div className="text-[10px] text-zinc-400">
-                          Bantalan: +{toSlPct}% ke SL
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-center">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-black text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                          {t.convictionScore}%
-                        </span>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-center">
-                        <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                          <button
-                            onClick={() => closeTrade(t.id)}
-                            className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 active:scale-95"
-                            title="Tutup posisi pada harga terakhir yang tercatat"
-                          >
-                            Tutup Manual
-                          </button>
-                          <button
-                            onClick={() => deleteTrade(t.id)}
-                            className="text-zinc-400 hover:text-rose-500 p-1 text-xs"
-                            title="Hapus simulasi"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      </td>
+              <div className="table-scroll">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-zinc-200/60 bg-zinc-50/80 font-bold uppercase tracking-wider text-zinc-400 dark:border-white/[0.06] dark:bg-zinc-800/40 dark:text-zinc-400">
+                    <tr>
+                      <th className="px-4 py-3">Emiten</th>
+                      <th className="px-4 py-3">Waktu &amp; Durasi</th>
+                      <th className="px-4 py-3 text-right">Beli &rarr; Jual</th>
+                      <th className="px-4 py-3 text-right">Modal Investasi</th>
+                      <th className="px-4 py-3 text-right">Realized Return</th>
+                      <th className="px-4 py-3 text-center">Hasil Evaluasi</th>
+                      <th className="px-4 py-3 text-center">Skor Sinyal</th>
+                      <th className="px-4 py-3 text-center">Aksi</th>
                     </tr>
-                  );
-                })}
+                  </thead>
+                  <tbody className="divide-y divide-zinc-200/60 dark:divide-white/[0.06]">
+                    {closedTrades.map((t) => {
+                      const pnl = t.realizedPnlRp ?? 0;
+                      const pnlPct = t.realizedPnlPct ?? 0;
+                      const isWin = pnl > 0;
 
-                {openTrades.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={8}
-                      className="px-6 py-12 text-center text-sm text-zinc-400 dark:text-zinc-500"
-                    >
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <span className="text-3xl">🎯</span>
-                        <div className="font-bold text-zinc-700 dark:text-zinc-300">
-                          Tidak ada posisi swing yang sedang aktif
-                        </div>
-                        <p className="max-w-md text-xs text-zinc-500">
-                          Buka Radar Swing untuk mencari saham berprobabilitas tinggi (90%+), lalu klik tombol{" "}
-                          <strong>&quot;🧪 Simulasikan Buy&quot;</strong>, atau klik tombol di bawah untuk menambah manual.
-                        </p>
-                        <button
-                          onClick={() => setShowAddModal(true)}
-                          className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
+                      return (
+                        <tr
+                          key={t.id}
+                          className="hover:bg-zinc-50/90 dark:hover:bg-zinc-800/40 transition"
                         >
-                          + Buka Posisi Simulasi
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {/* ── Section: Closed Trades History (Riwayat Evaluasi) ── */}
-      {(activeTab === "all" || activeTab === "closed") && (
-        <Card className="overflow-hidden border border-zinc-200/80 bg-white/90 shadow-sm backdrop-blur-2xl dark:border-white/10 dark:bg-zinc-900/70">
-          <div className="border-b border-zinc-200/60 px-5 py-4 dark:border-white/[0.06] flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-base">🏆</span>
-              <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                Riwayat Transaksi &amp; Hasil Evaluasi ({closedTrades.length})
-              </h2>
-            </div>
-            <div className="text-xs text-zinc-400">
-              Win Rate: {summary.winRatePct}% ({summary.winningTrades} Menang / {summary.losingTrades} Kalah)
-            </div>
-          </div>
-
-          <div className="table-scroll">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-zinc-200/60 bg-zinc-50/80 font-bold uppercase tracking-wider text-zinc-400 dark:border-white/[0.06] dark:bg-zinc-800/40 dark:text-zinc-400">
-                <tr>
-                  <th className="px-4 py-3">Emiten</th>
-                  <th className="px-4 py-3">Waktu &amp; Durasi</th>
-                  <th className="px-4 py-3 text-right">Beli &rarr; Jual</th>
-                  <th className="px-4 py-3 text-right">Modal Investasi</th>
-                  <th className="px-4 py-3 text-right">Realized Return</th>
-                  <th className="px-4 py-3 text-center">Hasil Evaluasi</th>
-                  <th className="px-4 py-3 text-center">Skor Sinyal</th>
-                  <th className="px-4 py-3 text-center">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-200/60 dark:divide-white/[0.06]">
-                {closedTrades.map((t) => {
-                  const pnl = t.realizedPnlRp ?? 0;
-                  const pnlPct = t.realizedPnlPct ?? 0;
-                  const isWin = pnl > 0;
-
-                  return (
-                    <tr
-                      key={t.id}
-                      className="hover:bg-zinc-50/90 dark:hover:bg-zinc-800/40 transition"
-                    >
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <StockLogo kode={t.kode} size="sm" />
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-extrabold text-sm text-zinc-900 dark:text-zinc-100">
-                                {t.kode}
-                              </span>
-                              {t.isMsci && (
-                                <span className="rounded bg-emerald-100 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-                                  MSCI
-                                </span>
-                              )}
-                              {t.batchTag && (
-                                <span className="rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
-                                  {t.batchTag}
-                                </span>
-                              )}
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <StockLogo kode={t.kode} size="sm" />
+                              <div>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-extrabold text-sm text-zinc-900 dark:text-zinc-100">
+                                    {t.kode}
+                                  </span>
+                                  {t.isMsci && (
+                                    <span className="rounded bg-emerald-100 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                                      MSCI
+                                    </span>
+                                  )}
+                                  {t.batchTag && (
+                                    <span className="rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                                      {t.batchTag}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="max-w-[150px] truncate text-xs text-zinc-500 dark:text-zinc-400">
+                                  {t.nama}
+                                </div>
+                              </div>
                             </div>
-                            <div className="max-w-[150px] truncate text-xs text-zinc-500 dark:text-zinc-400">
-                              {t.nama}
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <div className="font-semibold text-zinc-800 dark:text-zinc-200">
+                              {calculateDuration(t.entryDate, t.exitDate)}
                             </div>
-                          </div>
-                        </div>
-                      </td>
+                            <div className="text-[10px] text-zinc-400">
+                              {new Date(t.entryDate).toLocaleDateString("id-ID")} &rarr;{" "}
+                              {t.exitDate ? new Date(t.exitDate).toLocaleDateString("id-ID") : "-"}
+                            </div>
+                          </td>
 
-                      <td className="px-4 py-3.5">
-                        <div className="font-semibold text-zinc-800 dark:text-zinc-200">
-                          {calculateDuration(t.entryDate, t.exitDate)}
-                        </div>
-                        <div className="text-[10px] text-zinc-400">
-                          {new Date(t.entryDate).toLocaleDateString("id-ID")} &rarr;{" "}
-                          {t.exitDate ? new Date(t.exitDate).toLocaleDateString("id-ID") : "-"}
-                        </div>
-                      </td>
+                          <td className="px-4 py-3.5 text-right tabular-nums">
+                            <div className="font-bold text-zinc-900 dark:text-zinc-100">
+                              {rp(t.entryPrice)} &rarr; {rp(t.exitPrice)}
+                            </div>
+                            <div className="text-[10px] text-zinc-400">
+                              {t.lot} Lot ({t.shares} Lembar)
+                            </div>
+                          </td>
 
-                      <td className="px-4 py-3.5 text-right tabular-nums">
-                        <div className="font-bold text-zinc-900 dark:text-zinc-100">
-                          {rp(t.entryPrice)} &rarr; {rp(t.exitPrice)}
-                        </div>
-                        <div className="text-[10px] text-zinc-400">
-                          {t.lot} Lot ({t.shares} Lembar)
-                        </div>
-                      </td>
+                          <td className="px-4 py-3.5 text-right tabular-nums font-semibold text-zinc-700 dark:text-zinc-300">
+                            {compact(t.totalInvested)}
+                          </td>
 
-                      <td className="px-4 py-3.5 text-right tabular-nums font-semibold text-zinc-700 dark:text-zinc-300">
-                        {compact(t.totalInvested)}
-                      </td>
+                          <td className="px-4 py-3.5 text-right tabular-nums">
+                            <div
+                              className={`font-black text-sm ${isWin
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                                }`}
+                            >
+                              {isWin ? "+" : ""}
+                              {rp(pnl)}
+                            </div>
+                            <div
+                              className={`text-xs font-bold ${isWin
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                                }`}
+                            >
+                              {isWin ? "+" : ""}
+                              {num(pnlPct, 2)}%
+                            </div>
+                          </td>
 
-                      <td className="px-4 py-3.5 text-right tabular-nums">
-                        <div
-                          className={`font-black text-sm ${
-                            isWin
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-rose-600 dark:text-rose-400"
-                          }`}
+                          <td className="px-4 py-3.5 text-center">
+                            {renderStatusBadge(t.status, pnlPct)}
+                          </td>
+
+                          <td className="px-4 py-3.5 text-center">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-black text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                              {t.convictionScore}%
+                            </span>
+                          </td>
+
+                          <td className="px-4 py-3.5 text-center">
+                            <button
+                              onClick={() => deleteTrade(t.id)}
+                              className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-rose-500 dark:hover:bg-zinc-800"
+                              title="Hapus riwayat ini"
+                            >
+                              ✕
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+
+                    {closedTrades.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={8}
+                          className="px-6 py-12 text-center text-sm text-zinc-400 dark:text-zinc-500"
                         >
-                          {isWin ? "+" : ""}
-                          {rp(pnl)}
-                        </div>
-                        <div
-                          className={`text-xs font-bold ${
-                            isWin
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-rose-600 dark:text-rose-400"
-                          }`}
-                        >
-                          {isWin ? "+" : ""}
-                          {num(pnlPct, 2)}%
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-center">
-                        {renderStatusBadge(t.status, pnlPct)}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-center">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-black text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                          {t.convictionScore}%
-                        </span>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-center">
-                        <button
-                          onClick={() => deleteTrade(t.id)}
-                          className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-rose-500 dark:hover:bg-zinc-800"
-                          title="Hapus riwayat ini"
-                        >
-                          ✕
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-
-                {closedTrades.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={8}
-                      className="px-6 py-12 text-center text-sm text-zinc-400 dark:text-zinc-500"
-                    >
-                      Belum ada riwayat transaksi yang selesai.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
+                          Belum ada riwayat transaksi yang selesai.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
         </div>
       )}
 
@@ -1009,11 +996,10 @@ export function SimulasiPage() {
                       type="button"
                       key={item.kode}
                       onClick={() => changeTicker(item.kode)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                        inputKode === item.kode
-                          ? "bg-emerald-600 text-white font-bold"
-                          : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
-                      }`}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${inputKode === item.kode
+                        ? "bg-emerald-600 text-white font-bold"
+                        : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
+                        }`}
                     >
                       {item.kode}
                     </button>

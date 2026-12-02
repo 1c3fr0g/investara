@@ -1,4 +1,5 @@
 import { computeBestBuy, getTickSize, roundToTick } from "./bestBuy";
+import type { KompasSignalInput, KompasTrackRecordSummary } from "./db";
 import { num } from "./format";
 import { rankInvestments, type InvestmentCandidate } from "./investmentRanking";
 import type { MacroRegimeSummary } from "./macroRegime";
@@ -123,12 +124,20 @@ export type ActionHubIhsg = {
   waktu: number | null;
 };
 
+export type RecommendationValidity = {
+  updatedAt: number;
+  validUntil: number;
+  durationLabel: string;
+  invalidationNote: string;
+};
+
 export type ActionHubResponse = {
   updatedAt: number;
   universeCount: number;
   ihsg: ActionHubIhsg;
   macro: MacroRegimeSummary;
   advice: ActionHubStrategyAdvice;
+  validity: Record<ActionHubMode, RecommendationValidity>;
   topSectors: ActionHubSectorItem[];
   weakSectors: ActionHubSectorItem[];
   swing: ActionHubSwingItem[];
@@ -138,6 +147,7 @@ export type ActionHubResponse = {
   accumulation: ActionHubFlowItem[];
   catalysts: ActionHubNewsItem[];
   risks: ActionHubNewsItem[];
+  trackRecord?: KompasTrackRecordSummary | null;
 };
 
 export type PositionPlan = {
@@ -350,6 +360,86 @@ export function evaluateConfluence(params: {
     tone,
     verdict,
     pillars,
+  };
+}
+
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Shift a timestamp in Jakarta/WIB calendar days and snap to BEI closing time (16:00 WIB = 09:00 UTC),
+ * skipping weekends (Saturday/Sunday) so validity always ends on a weekday trading session.
+ */
+function snapToIdxCloseWib(wibDateUtc: Date): number {
+  const day = wibDateUtc.getUTCDay();
+  if (day === 6) wibDateUtc.setUTCDate(wibDateUtc.getUTCDate() + 2); // Sat -> Mon
+  else if (day === 0) wibDateUtc.setUTCDate(wibDateUtc.getUTCDate() + 1); // Sun -> Mon
+  // 16:00 WIB == 09:00 UTC on the same WIB calendar date
+  return Date.UTC(
+    wibDateUtc.getUTCFullYear(),
+    wibDateUtc.getUTCMonth(),
+    wibDateUtc.getUTCDate(),
+    9,
+    0,
+    0,
+    0
+  );
+}
+
+export function addIdxTradingDays(baseMs: number, tradingDays: number): number {
+  const safeMs = Number.isFinite(baseMs) && baseMs > 0 ? baseMs : Date.now();
+  const wib = new Date(safeMs + WIB_OFFSET_MS);
+  // If after 16:00 WIB on a weekday, count from next day; otherwise today is day 0
+  let added = 0;
+  while (added < Math.max(1, tradingDays)) {
+    wib.setUTCDate(wib.getUTCDate() + 1);
+    const dow = wib.getUTCDay();
+    if (dow !== 0 && dow !== 6) {
+      added++;
+    }
+  }
+  return snapToIdxCloseWib(wib);
+}
+
+export function addCalendarDaysToIdxClose(baseMs: number, calendarDays: number): number {
+  const safeMs = Number.isFinite(baseMs) && baseMs > 0 ? baseMs : Date.now();
+  const wib = new Date(safeMs + WIB_OFFSET_MS + Math.max(1, calendarDays) * DAY_MS);
+  return snapToIdxCloseWib(wib);
+}
+
+export function computeRecommendationValidity(
+  updatedAt: number,
+  mode: ActionHubMode
+): RecommendationValidity {
+  if (mode === "swing") {
+    return {
+      updatedAt,
+      validUntil: addIdxTradingDays(updatedAt, 5),
+      durationLabel: "5 hari bursa (s/d penutupan 16:00 WIB)",
+      invalidationNote: "Batal lebih cepat jika harga menyentuh Target 2 (TP2) atau menembus Stop Loss (SL).",
+    };
+  }
+  if (mode === "dividen") {
+    return {
+      updatedAt,
+      validUntil: addCalendarDaysToIdxClose(updatedAt, 30),
+      durationLabel: "30 hari kalender (atau H-1 Ex-Date)",
+      invalidationNote: "Evaluasi ulang bila jadwal Cum/Ex-Date dividen berubah atau harga melewati Target 2.",
+    };
+  }
+  if (mode === "valuasi") {
+    return {
+      updatedAt,
+      validUntil: addCalendarDaysToIdxClose(updatedAt, 60),
+      durationLabel: "60 hari kalender (evaluasi valuasi)",
+      invalidationNote: "Evaluasi ulang jika PER/PBV sudah menyamai median sektor atau menyentuh batas risiko.",
+    };
+  }
+  return {
+    updatedAt,
+    validUntil: addCalendarDaysToIdxClose(updatedAt, 90),
+    durationLabel: "90 hari kalender (1 kuartal)",
+    invalidationNote: "Evaluasi ulang setiap rilis laporan keuangan kuartalan terbaru atau jika menembus batas risiko.",
   };
 }
 
@@ -700,12 +790,20 @@ export function buildActionHubSnapshot(params: {
   const catalysts = newsPicks.filter((p) => p.direction === "TAKE").slice(0, 4).map(mapNews);
   const risks = newsPicks.filter((p) => p.direction === "AVOID").slice(0, 4).map(mapNews);
 
+  const validity: Record<ActionHubMode, RecommendationValidity> = {
+    swing: computeRecommendationValidity(updatedAt, "swing"),
+    fundamental: computeRecommendationValidity(updatedAt, "fundamental"),
+    dividen: computeRecommendationValidity(updatedAt, "dividen"),
+    valuasi: computeRecommendationValidity(updatedAt, "valuasi"),
+  };
+
   return {
     updatedAt,
     universeCount: items.length,
     ihsg,
     macro,
     advice,
+    validity,
     topSectors,
     weakSectors,
     swing,
@@ -716,4 +814,44 @@ export function buildActionHubSnapshot(params: {
     catalysts,
     risks,
   };
+}
+
+/**
+ * Extract top 3 recommendations from each Kompas Saham tab for objective daily track-record logging.
+ */
+export function extractKompasSignalsToRecord(snapshot: ActionHubResponse): KompasSignalInput[] {
+  const out: KompasSignalInput[] = [];
+  for (const s of snapshot.swing.slice(0, 3)) {
+    out.push({
+      mode: "swing",
+      kode: s.kode,
+      nama: s.nama,
+      entryPrice: s.plan.entryHigh,
+      tp1Price: s.plan.tp1Price,
+      tp2Price: s.plan.tp2Price,
+      slPrice: s.plan.slPrice,
+      validUntil: snapshot.validity.swing.validUntil,
+    });
+  }
+  const investModes: Array<{ mode: "fundamental" | "dividen" | "valuasi"; list: ActionHubInvestItem[] }> = [
+    { mode: "fundamental", list: snapshot.fundamental },
+    { mode: "dividen", list: snapshot.dividen },
+    { mode: "valuasi", list: snapshot.valuasi },
+  ];
+  for (const { mode, list } of investModes) {
+    for (const item of list.slice(0, 3)) {
+      if (!item.plan) continue;
+      out.push({
+        mode,
+        kode: item.kode,
+        nama: item.nama,
+        entryPrice: item.plan.entryHigh,
+        tp1Price: item.plan.tp1Price,
+        tp2Price: item.plan.tp2Price,
+        slPrice: item.plan.slPrice,
+        validUntil: snapshot.validity[mode].validUntil,
+      });
+    }
+  }
+  return out;
 }

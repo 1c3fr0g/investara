@@ -30,6 +30,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   { id: "portofolio", label: "Portofolio Saya", icon: "💼", href: "/portofolio" },
   { id: "simulasi", label: "Simulasi Paper Trade", icon: "🧪", href: "/simulasi" },
   { id: "alerts", label: "Notifikasi Alert Harga", icon: "🔔", href: "/alerts" },
+  { id: "crypto-kompas", label: "Kompas Kripto — Peluang Binance 24/7", icon: "🧭", href: "/crypto/kompas" },
   { id: "crypto", label: "Daftar Kripto", icon: "🪙", href: "/crypto" },
   { id: "ai", label: "Tanya Analis AI", icon: "🤖", action: () => window.dispatchEvent(new CustomEvent("open-ai-chat", { detail: { type: "general" } })) },
 ];

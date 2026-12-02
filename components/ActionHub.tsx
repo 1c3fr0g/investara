@@ -11,8 +11,10 @@ import {
   type ActionHubSwingItem,
   type ConfluenceSummary,
   type PositionSizingMode,
+  type RecommendationValidity,
 } from "@/lib/actionHub";
 import { compact, num, pct, rp } from "@/lib/format";
+import type { KompasTrackRecordSummary } from "@/lib/db";
 import { StockLogo } from "./StockLogo";
 import { Card } from "./ui";
 import { StarButton } from "./Watchlist";
@@ -71,6 +73,7 @@ const MODE_TABS: {
 const wibDateTime = new Intl.DateTimeFormat("id-ID", {
   day: "2-digit",
   month: "short",
+  year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
   timeZone: "Asia/Jakarta",
@@ -83,10 +86,37 @@ const wibDate = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
+const wibDayDate = new Intl.DateTimeFormat("id-ID", {
+  weekday: "short",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Jakarta",
+});
+
 function formatUpdated(ts: number | null | undefined): string {
   if (!ts) return "—";
   try {
     return `${wibDateTime.format(new Date(ts))} WIB`;
+  } catch {
+    return "—";
+  }
+}
+
+function formatValidUntil(ts: number | null | undefined, includeCloseTime = false): string {
+  if (!ts) return "—";
+  try {
+    const base = wibDayDate.format(new Date(ts));
+    return includeCloseTime ? `${base}, 16:00 WIB` : base;
+  } catch {
+    return "—";
+  }
+}
+
+function formatShortDate(ts: number | null | undefined): string {
+  if (!ts) return "—";
+  try {
+    return wibDate.format(new Date(ts));
   } catch {
     return "—";
   }
@@ -216,6 +246,7 @@ export function ActionHub() {
   }, [data, mode, userPickedMode]);
 
   const activeTabMeta = MODE_TABS.find((t) => t.id === activeMode) ?? MODE_TABS[0];
+  const activeValidity: RecommendationValidity | null = data?.validity?.[activeMode] ?? null;
 
   const activeInvestItems: ActionHubInvestItem[] = useMemo(() => {
     if (!data) return [];
@@ -560,6 +591,31 @@ export function ActionHub() {
               })}
             </div>
 
+            {/* Recommendation Timestamp & Validity Banner */}
+            {activeValidity && (
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#9A83FF]/25 bg-[#9A83FF]/[0.06] px-4 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-700 dark:text-zinc-200">
+                    <span>🕒</span>
+                    <span>Terakhir diperbarui:</span>
+                    <strong className="font-extrabold text-foreground tabular-nums">
+                      {formatUpdated(activeValidity.updatedAt)}
+                    </strong>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-700 dark:text-zinc-200">
+                    <span>📅</span>
+                    <span>Berlaku sampai:</span>
+                    <strong className="rounded-lg bg-emerald-500/15 px-2 py-0.5 font-extrabold text-emerald-700 tabular-nums dark:text-emerald-300">
+                      {formatValidUntil(activeValidity.validUntil, activeMode === "swing")}
+                    </strong>
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                  <strong className="text-foreground">{activeValidity.durationLabel}</strong> · {activeValidity.invalidationNote}
+                </p>
+              </div>
+            )}
+
             {/* Interactive Lot & Rupiah Risk Calculator (visible across all 4 tabs) */}
             <div className="ios-glass-subtle flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
               <div className="min-w-0 space-y-1">
@@ -653,6 +709,7 @@ export function ActionHub() {
                       sizingMode={sizingMode}
                       budget={budget}
                       maxRisk={maxRisk}
+                      validity={activeValidity}
                     />
                   ))}
                 </div>
@@ -675,6 +732,7 @@ export function ActionHub() {
                     sizingMode={sizingMode}
                     budget={budget}
                     maxRisk={maxRisk}
+                    validity={activeValidity}
                   />
                 ))}
               </div>
@@ -684,6 +742,11 @@ export function ActionHub() {
               </div>
             )}
           </Card>
+
+          {/* SECTION 2B: REKAM JEJAK & AKURASI KOMPAS SAHAM (TRACK RECORD LIVE) */}
+          {data.trackRecord && data.trackRecord.totalSignals > 0 && (
+            <KompasTrackRecordCard trackRecord={data.trackRecord} />
+          )}
 
           {/* SECTION 3: RADAR BERITA & ARUS DANA */}
           <div className="grid gap-5 lg:grid-cols-2">
@@ -1074,12 +1137,14 @@ function SwingActionCard({
   sizingMode,
   budget,
   maxRisk,
+  validity,
 }: {
   item: ActionHubSwingItem;
   rank: number;
   sizingMode: PositionSizingMode;
   budget: number;
   maxRisk: number;
+  validity: RecommendationValidity | null;
 }) {
   const pos = useMemo(
     () =>
@@ -1217,6 +1282,15 @@ function SwingActionCard({
             </li>
           ))}
         </ul>
+
+        {validity && (
+          <div className="flex flex-wrap items-center justify-between gap-1 border-t border-zinc-200/60 pt-2 text-[10px] text-zinc-500 dark:border-white/10 dark:text-zinc-400">
+            <span>🕒 {formatUpdated(validity.updatedAt)}</span>
+            <span className="font-bold text-emerald-700 dark:text-emerald-300">
+              📅 s/d {formatShortDate(validity.validUntil)} (16:00)
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Action Buttons + 1-Click Alert */}
@@ -1265,6 +1339,7 @@ function InvestActionCard({
   sizingMode,
   budget,
   maxRisk,
+  validity,
 }: {
   item: ActionHubInvestItem;
   rank: number;
@@ -1272,8 +1347,22 @@ function InvestActionCard({
   sizingMode: PositionSizingMode;
   budget: number;
   maxRisk: number;
+  validity: RecommendationValidity | null;
 }) {
   const exDateStr = formatExDate(item.ex_akan);
+  const effectiveValidUntil =
+    mode === "dividen" &&
+    item.ex_akan != null &&
+    validity != null &&
+    item.ex_akan > validity.updatedAt &&
+    item.ex_akan < validity.validUntil
+      ? item.ex_akan - 24 * 60 * 60 * 1000
+      : validity?.validUntil ?? null;
+  const isExDateCapped =
+    mode === "dividen" &&
+    effectiveValidUntil != null &&
+    validity != null &&
+    effectiveValidUntil < validity.validUntil;
   const modeLabel =
     mode === "dividen" ? "Dividen" : mode === "valuasi" ? "Valuasi Murah" : "Fundamental Seimbang";
 
@@ -1454,6 +1543,16 @@ function InvestActionCard({
             ))}
           </div>
         )}
+
+        {validity && (
+          <div className="flex flex-wrap items-center justify-between gap-1 border-t border-zinc-200/60 pt-2 text-[10px] text-zinc-500 dark:border-white/10 dark:text-zinc-400">
+            <span>🕒 {formatUpdated(validity.updatedAt)}</span>
+            <span className="font-bold text-emerald-700 dark:text-emerald-300">
+              📅 s/d {formatShortDate(effectiveValidUntil)}
+              {isExDateCapped ? " (H-1 Ex-Date)" : ""}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Action Buttons + 1-Click Alert */}
@@ -1494,5 +1593,182 @@ function InvestActionCard({
         )}
       </div>
     </article>
+  );
+}
+
+const MODE_LABELS: Record<string, string> = {
+  swing: "Swing",
+  fundamental: "Fundamental",
+  dividen: "Dividen",
+  valuasi: "Valuasi",
+};
+
+function KompasTrackRecordCard({ trackRecord }: { trackRecord: KompasTrackRecordSummary }) {
+  const [filterMode, setFilterMode] = useState<string>("all");
+  const filteredSignals = useMemo(
+    () =>
+      filterMode === "all"
+        ? trackRecord.recentSignals
+        : trackRecord.recentSignals.filter((s) => s.mode === filterMode),
+    [filterMode, trackRecord.recentSignals]
+  );
+
+  const statusBadge = (status: string) => {
+    if (status === "HIT_TP2") {
+      return { label: "🎯 HIT TP2", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" };
+    }
+    if (status === "HIT_TP1") {
+      return { label: "✓ HIT TP1", cls: "bg-teal-500/15 text-teal-700 dark:text-teal-300" };
+    }
+    if (status === "HIT_SL") {
+      return { label: "✕ HIT SL", cls: "bg-rose-500/15 text-rose-700 dark:text-rose-300" };
+    }
+    if (status === "EXPIRED") {
+      return { label: "⏱ SELESAI", cls: "bg-zinc-200/80 text-zinc-700 dark:bg-white/10 dark:text-zinc-300" };
+    }
+    return { label: "● AKTIF", cls: "bg-blue-500/15 text-blue-700 dark:text-blue-300" };
+  };
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="flex size-6 items-center justify-center rounded-full bg-emerald-500/15 text-xs font-black text-emerald-600 dark:text-emerald-400">
+            📊
+          </span>
+          <div>
+            <h2 className="text-base font-extrabold tracking-tight">
+              Rekam Jejak &amp; Akurasi Kompas Saham (Track Record Live)
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Top 3 kandidat tiap kategori dicatat otomatis per hari bursa ke database dan dievaluasi objektif terhadap harga pasar.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {(["all", "swing", "fundamental", "dividen", "valuasi"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setFilterMode(m)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                filterMode === m
+                  ? "crystal-active"
+                  : "ios-glass-pill text-zinc-600 hover:text-foreground dark:text-zinc-300"
+              }`}
+            >
+              {m === "all" ? "Semua" : MODE_LABELS[m]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Track Record KPI Strip */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="ios-glass-subtle rounded-2xl p-3">
+          <p className="text-[10px] font-bold uppercase text-zinc-500">Total Sinyal Tercatat</p>
+          <p className="mt-1 text-xl font-black tabular-nums">{trackRecord.totalSignals}</p>
+          <p className="text-[10px] text-zinc-500">
+            {trackRecord.openCount} aktif · {trackRecord.resolvedCount} selesai
+          </p>
+        </div>
+        <div className="ios-glass-subtle rounded-2xl p-3">
+          <p className="text-[10px] font-bold uppercase text-zinc-500">Win Rate / Hit TP</p>
+          <p className="mt-1 text-xl font-black tabular-nums text-emerald-600 dark:text-emerald-400">
+            {trackRecord.winRatePct != null ? `${num(trackRecord.winRatePct, 1)}%` : "Menunggu"}
+          </p>
+          <p className="text-[10px] text-zinc-500">
+            {trackRecord.hitTpCount} Hit TP · {trackRecord.hitSlCount} Hit SL
+          </p>
+        </div>
+        <div className="ios-glass-subtle rounded-2xl p-3">
+          <p className="text-[10px] font-bold uppercase text-zinc-500">Rata-rata Return</p>
+          <p
+            className={`mt-1 text-xl font-black tabular-nums ${
+              (trackRecord.avgReturnPct ?? 0) >= 0
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-rose-600 dark:text-rose-400"
+            }`}
+          >
+            {trackRecord.avgReturnPct != null ? pct(trackRecord.avgReturnPct) : "—"}
+          </p>
+          <p className="text-[10px] text-zinc-500">Seluruh sinyal terekam</p>
+        </div>
+        <div className="ios-glass-subtle rounded-2xl p-3">
+          <p className="text-[10px] font-bold uppercase text-zinc-500">Terbaik / Terendah</p>
+          <p className="mt-1 text-sm font-black tabular-nums">
+            <span className="text-emerald-600 dark:text-emerald-400">
+              {trackRecord.bestReturnPct != null ? pct(trackRecord.bestReturnPct) : "—"}
+            </span>
+            <span className="mx-1 text-zinc-400">/</span>
+            <span className="text-rose-600 dark:text-rose-400">
+              {trackRecord.worstReturnPct != null ? pct(trackRecord.worstReturnPct) : "—"}
+            </span>
+          </p>
+          <p className="text-[10px] text-zinc-500">Rentang return sinyal</p>
+        </div>
+      </div>
+
+      {/* Recent Tracked Signals Table */}
+      <div className="overflow-x-auto rounded-2xl ios-glass-subtle">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-zinc-200/70 text-[10px] uppercase tracking-wider text-zinc-500 dark:border-white/10">
+            <tr>
+              <th className="px-3 py-2.5">Tanggal</th>
+              <th className="px-3 py-2.5">Kategori</th>
+              <th className="px-3 py-2.5">Saham</th>
+              <th className="px-3 py-2.5 text-right">Entry</th>
+              <th className="px-3 py-2.5 text-right">Target 2</th>
+              <th className="px-3 py-2.5 text-right">Harga Kini</th>
+              <th className="px-3 py-2.5 text-right">Return</th>
+              <th className="px-3 py-2.5 text-right">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-200/60 dark:divide-white/10">
+            {filteredSignals.slice(0, 12).map((sig) => {
+              const badge = statusBadge(sig.status);
+              return (
+                <tr key={sig.id} className="hover:bg-white/50 dark:hover:bg-white/[0.03]">
+                  <td className="px-3 py-2 font-mono text-[11px] text-zinc-500 whitespace-nowrap">
+                    {sig.snapshot_date}
+                  </td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    <span className="rounded-lg bg-black/5 px-2 py-0.5 text-[10px] font-bold dark:bg-white/10">
+                      {MODE_LABELS[sig.mode] ?? sig.mode}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 font-extrabold whitespace-nowrap">
+                    <Link href={`/saham/${sig.kode}`} className="hover:text-[#9A83FF]">
+                      {sig.kode}
+                    </Link>
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums">{rp(sig.entry_price)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-emerald-700 dark:text-emerald-300">
+                    {rp(sig.tp2_price)}
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums font-bold">
+                    {rp(sig.closed_price ?? sig.latest_price)}
+                  </td>
+                  <td
+                    className={`px-3 py-2 text-right tabular-nums font-extrabold ${
+                      sig.return_pct >= 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-rose-600 dark:text-rose-400"
+                    }`}
+                  >
+                    {pct(sig.return_pct)}
+                  </td>
+                  <td className="px-3 py-2 text-right whitespace-nowrap">
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${badge.cls}`}>
+                      {badge.label}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }

@@ -45,6 +45,7 @@ function SiteHeaderContent() {
 
   const navItems = isCrypto
     ? [
+        { href: "/crypto/kompas", label: "🧭 Kompas Kripto", badge: "24/7", active: pathname === "/crypto/kompas" },
         { href: "/crypto", label: "Daftar Kripto", active: pathname === "/crypto" },
         { href: "/crypto/heatmap", label: "Peta Panas", active: pathname === "/crypto/heatmap" },
         { href: "/crypto/bandingkan", label: "Bandingkan", active: pathname === "/crypto/bandingkan" },

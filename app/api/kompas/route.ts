@@ -1,6 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import YahooFinance from "yahoo-finance2";
-import { buildActionHubSnapshot, type ActionHubIhsg } from "@/lib/actionHub";
+import { buildActionHubSnapshot, extractKompasSignalsToRecord, type ActionHubIhsg } from "@/lib/actionHub";
+import {
+  evaluateKompasSignals,
+  getKompasTrackRecord,
+  recordKompasSignals,
+  toWibIsoDate,
+  type KompasTrackRecordSummary,
+} from "@/lib/db";
 import { getMacroData } from "@/lib/macro";
 import { evaluateMacroRegime } from "@/lib/macroRegime";
 import { getUniverse } from "@/lib/market";
@@ -62,9 +69,31 @@ export async function GET(request: NextRequest) {
       updatedAt,
     });
 
-    return NextResponse.json(snapshot, {
-      headers: { "Cache-Control": "no-store" },
-    });
+    // Record today's top recommendations & evaluate active signals against live prices (best-effort)
+    let trackRecord: KompasTrackRecordSummary | null = null;
+    try {
+      const now = Date.now();
+      const todayWib = toWibIsoDate(updatedAt || now);
+      const signals = extractKompasSignalsToRecord(snapshot);
+      await recordKompasSignals(todayWib, signals, now);
+      const priceMap = new Map<string, number>();
+      for (const item of items) {
+        if (item.harga != null && Number.isFinite(item.harga) && item.harga > 0) {
+          priceMap.set(item.kode, item.harga);
+        }
+      }
+      await evaluateKompasSignals(priceMap, now);
+      trackRecord = await getKompasTrackRecord(16);
+    } catch {
+      trackRecord = null;
+    }
+
+    return NextResponse.json(
+      { ...snapshot, trackRecord },
+      {
+        headers: { "Cache-Control": "no-store" },
+      }
+    );
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Gagal menyusun Kompas Saham." },
